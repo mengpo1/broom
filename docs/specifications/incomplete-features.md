@@ -90,9 +90,10 @@ par le rasteriseur logiciel SwiftShader).
     portant sur les suites de la précédente : un défaut grave et deux moyens à la première,
     trois moyens à la seconde, un grave (régression de la correction du muret des stands) et
     deux moyens à la troisième, un grave (dans une voie des stands pleine sur quatre files) et
-    un moyen à la quatrième, tous traités et testés, sauf une limite étroite laissée en
-    l'état (`collisions.md` § 2 quater, constat 25). Les corrections de la quatrième passe
-    n'ont pas été relues ;
+    un moyen à la quatrième, tous traités et testés ; la limite étroite du constat 25 (une
+    voiture des stands qui longe le muret annulait un décollage parti avant le muret) a été
+    corrigée ensuite (`collisions.md` § 2 quater). Les corrections de la quatrième passe et
+    celle du constat 25 n'ont pas été relues ;
   - aucun critique indépendant n'a revu l'image de ce lot ; rien n'a été essayé au volant.
 - **Saut récupérable** *(état de la PR #4, pour mémoire)* : choix de gameplay original (rien de tel dans la vidéo de référence),
   ajouté à la demande du joueur. Ses seuils et son dosage sont des réglages de départ, jamais

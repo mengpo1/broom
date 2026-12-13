@@ -578,7 +578,8 @@ contente plus d'attendre : **elle se dégage**. Sa vitesse le long de sa traject
   stands** : l'une dans la voie des stands, l'autre sur la piste, toutes deux le long du muret
   (à plus d'une longueur de ses extrémités pour la voiture de dessous). Dans l'entrée des
   stands, où il n'y a pas de muret, une voiture en vol peut finir d'un côté comme de l'autre :
-  toutes les voitures comptent (avec une conséquence étroite, voir « Ce qui reste »).
+  toutes les voitures comptent, sauf si le vol, parti avant le muret, retombe le long du muret
+  d'un côté connu (voir « Le côté du muret d'un vol parti avant le muret », constat 25).
 
 Rien n'est déplacé : la voiture en vol continue d'avancer **par sa propre vitesse** (vérifié à
 chaque pas : déplacement = vitesse × pas, au micromètre), et les voitures de dessous ne sont
@@ -676,6 +677,7 @@ met pas en attente plus de trois fois. **Chacun des six scénarios demandés éc
 | Accident le long du muret des stands, quatre voitures en file dans la voie des stands | décollage, 0,86 s | décollage identique, 0,86 s, position finale identique à celle sans la file (décollage refusé avant la correction de la seconde passe) |
 | Une voiture seule : dépassée, elle accélère pour être laissée partir, freine, puis appuie sur la remise en piste sous la voiture en vol | — | attente de 2,43 s, posée à l'arrêt sur une place libre (dernier recours à 3,5 s avant la correction de la seconde passe) |
 | Deux voitures tournent vers les stands, l'une décolle dans l'entrée et retombe dans la voie des stands, où 14 voitures sont en file | posée dans une voiture de la file | 12 vols : l'atterrissage attend, aucune voiture posée dans une autre (posée jusqu'à 1,09 m dans une voiture avant la correction de la troisième passe) |
+| Accident dans les 60 m avant le muret, retombée côté piste le long du muret, huit voitures de la voie des stands à 5 cm du muret (24 décollages) | décollage refusé dans 4 cas sur 24 (`52c2733`) | les 24 vols identiques à ceux sans la file : même durée, même position finale |
 | Une voiture seule s'arrête net (remise en piste) sous une voiture en vol qui file à 130 km/h | — | la voiture en vol continue et se pose devant, à 121 km/h, sans recul : attente de 2,16 s (3,45 s avec arrêt en l'air et retour en arrière avant la correction de la troisième passe) |
 
 Le cas extrême est aussi au banc d'essai (`#lab=dessous`, touche `7`) et filmé :
@@ -835,7 +837,7 @@ pour la raison annoncée. Ce qu'il a **trouvé** :
 | N° | Constat | Suite |
 |---|---|---|
 | 24 (**grave**, très difficile à atteindre) | Depuis la correction 18, un vol passé dans la voie des stands peut y attendre jusqu'à la limite. Le dernier recours remettait alors la voiture côté piste alors qu'elle était toujours notée « dans la voie des stands » : au pas suivant le muret la déplaçait de 4,16 m d'un coup, de nouveau dans la voie des stands, à un endroit que personne n'avait vérifié — dans une voiture (0,90 m). Il faut une voie des stands pleine sur quatre files : 100 voitures dans la reproduction ; rien avec 20 voitures en file, ni 48 sur quatre files | Une voiture de la voie des stands est remise dans la voie des stands, sur une place libre, et le côté du muret où elle est notée est celui de la place choisie. Même essai : aucun déplacement latéral, dans aucune voiture. Test (100 voitures) |
-| 25 (**grave si un décollage annulé compte comme une trajectoire modifiée** ; conditions étroites, **non corrigé**) | Dans les 60 m qui précèdent le muret, une voiture qui décolle côté piste et retombe le long du muret voit encore les voitures de la voie des stands : 6 accidents sur 138 annulés (le contact reste un tamponnage), uniquement avec une voiture en vol à 6,9 m de l'axe et une file placée à 5 cm du muret ; aucun avec la file à 0,85 m du muret ou plus | Voir « Ce qui reste » : les voitures de la voie des stands roulent à 1,67 m du muret |
+| 25 (**grave si un décollage annulé compte comme une trajectoire modifiée** ; conditions étroites ; **corrigé après la quatrième passe**, voir « Le côté du muret d'un vol parti avant le muret ») | Dans les 60 m qui précèdent le muret, une voiture qui décolle côté piste et retombe le long du muret voit encore les voitures de la voie des stands : 6 accidents sur 138 annulés (le contact reste un tamponnage), uniquement avec une voiture en vol à 6,9 m de l'axe et une file placée à 5 cm du muret ; aucun avec la file à 0,85 m du muret ou plus | Le côté du muret où le vol retombe est prédit dès le décollage ; les voitures de la voie des stands le long du muret ne comptent plus pour lui. Test |
 | 26 (moyen) | « Elle continue son vol » était tout ou rien : une seconde voiture, plus rapide, arrivant sous la voiture en vol au moment où celle-ci finissait de passer une voiture arrêtée la faisait s'arrêter en l'air et reculer de 5 m au-dessus de la voiture arrêtée. Deux voitures adverses atteignaient ainsi le dernier recours 5 fois sur 4 000 essais (0 à la passe précédente, mais 731 vols de plus de 3,2 s au lieu de 87) | Voiture par voiture : une voiture déjà laissée partir ne demande rien de plus. Même trace : plus de recul. Même recherche : 57 vols de plus de 3,2 s, 9 remises en piste, aucune dans une voiture — deux voitures adverses atteignent toujours le dernier recours, comme annoncé |
 | 27 (moyen, pour information) | Une voiture seule : 3,10 s au-delà du plan au pire (15 200 essais), pas de dernier recours | Voir « Le dernier recours » |
 | 28 (faible, inchangé) | Le même atterrissage 2,3 cm dans une voiture voisine que dans l'état précédent (constat 17) | Voir « Ce qui reste » |
@@ -879,11 +881,11 @@ une voiture déjà en vol ; déterminisme (300 pelotons rejoués, identiques) ; 
   1 201 attentes).
 - Un accident qui finit par le dernier recours ne joue pas l'accident (pas d'explosion, pas
   d'arrêt de 3 s) : la voiture est remise en piste et repart.
-- **Autour de la voie des stands**, deux limites connues. Dans les 60 m avant le muret, une
-  voiture de la voie des stands qui longerait le muret à quelques centimètres peut annuler un
-  décollage côté piste (constat 25) : prédire de quel côté du muret le vol finira demanderait
-  une règle de plus, pour un cas que le jeu ne produit pas (les voitures y roulent à 1,65 m du
-  muret) ; laissé en l'état, et signalé. Et une épave posée au nez du muret peut glisser dans
+- **Autour de la voie des stands**, deux limites connues. Une voiture de la voie des stands
+  qui est **encore dans l'entrée** (avant le muret) au décollage compte toujours, même si elle
+  sera derrière le muret à l'atterrissage : rien ne la sépare encore du vol, et elle peut
+  changer de côté (voir « Le côté du muret d'un vol parti avant le muret ») ; le constat 25
+  lui-même, une voiture qui longe déjà le muret, est corrigé. Et une épave posée au nez du muret peut glisser dans
   une voiture de la file (constat 29), parce que les voitures des stands ne se heurtent pas.
 - **Une voiture seule** n'a pas atteint le dernier recours, avec 0,3 s de marge seulement
   (constats 19 et 27).
@@ -891,6 +893,62 @@ une voiture déjà en vol ; déterminisme (300 pelotons rejoués, identiques) ; 
   (4 pelotons hostiles sur 1 000 ; 42 avant) : le plan l'évite au décollage, pas ensuite.
 - Une **épave** reste traversable par les autres voitures (inchangé, antérieur à ce travail).
 - La mise en scène (assiette, vue) n'est pas réglée pour l'attente.
+
+### Le côté du muret d'un vol parti avant le muret (constat 25, après la quatrième passe)
+
+Base : `52c2733`. **Le défaut.** Une voiture qui décolle côté piste dans les 60 m qui
+précèdent le muret (l'entrée des stands, sans muret) n'était pas « le long du muret » : pour
+elle, toutes les voitures de la voie des stands comptaient, y compris celles qui longent le
+muret de l'autre côté, là où elle retombe. Son lieu d'atterrissage « sur le papier » passe un
+peu au-delà de la ligne du muret (c'est le muret qui l'arrête côté piste, à l'atterrissage) :
+une file qui roule à quelques centimètres du muret dans la voie des stands se trouvait donc
+« dessous », et le décollage était refusé (le contact restait un tamponnage) ou le vol
+allongé. Reproduit sur Kestrel Fields : accident à 262 km/h, voiture en vol à 6,6 ou 6,9 m de
+l'axe, file à 5 cm du muret ; **20 accidents annulés et 4 vols modifiés sur 369** quand la
+file commence dans l'entrée, 2 sur 60 puis 8 sur 120 quand elle longe déjà le muret.
+
+**La règle.** Le côté du muret d'une voiture est fixé là où elle atteint le début du muret
+(`collideBoundaries` : avant, la voiture est notée dans la voie des stands si son centre est
+au-delà de la ligne du muret ; ensuite le muret la garde de ce côté). Un vol va en ligne
+droite (son écart latéral croît avec la distance parcourue, freinage compris) : son décalage
+au début du muret est sur la droite qui va de là où il est au lieu où il retombe.
+`flightSide` calcule ce décalage pour un vol parti avant le muret et qui retombe le long du
+muret, et rend le côté **seulement s'il est franc** : à plus de 30 cm de la ligne du muret
+(`flightWallSideMargin`) et loin de la barrière d'en face ; sinon rien n'est prédit et toutes
+les voitures comptent, comme avant. Le côté prédit remplace alors, pour ce vol, le côté où la
+voiture est notée ; `pitWallBetween` n'a pas changé pour le reste (la voiture de dessous doit
+longer le muret à plus d'une longueur de ses extrémités, au moment présent et à
+l'atterrissage). Pour une voiture déjà le long du muret, rien ne change. Le lieu
+d'atterrissage est situé sur la piste depuis la voiture (`locateOnTrack` à partir de
+l'échantillon visé : une recherche autour de la voiture elle-même trouvait un point faux, à
+60 m).
+
+**Ce qui ne change pas.** La règle ne fait qu'ignorer des voitures de l'autre côté du muret,
+pour des vols partis avant le muret : rien d'autre. Vérifié :
+
+- `npm test` : 130 tests, tous passent (références E1 à E5, sauts, accidents, attente en vol,
+  muret, entrée des stands) ;
+- courses de l'ordinateur à 18 voitures sur les 18 circuits, règles arcade et course, deux
+  tours, graine 11 : empreinte des positions et vitesses de toutes les voitures, une fois par
+  demi-seconde, **identique à l'octet** avant et après la correction (36 courses, 20 vols) ;
+- même reproduction après la correction : 9 annulations et 6 vols modifiés sur 369, tous avec
+  une voiture de la file **encore dans l'entrée** au décollage (voir plus bas) ; 0 sur 120
+  quand la file longe le muret.
+
+**Test** (`flight-wait.test.mjs`, « a take-off in the 60 m before the pit wall ») : 24
+accidents dans les 60 m avant le muret, retombée côté piste le long du muret, avec et sans
+huit voitures de la voie des stands à 5 cm du muret : même durée de vol, même position
+finale au micromètre, aucun recouvrement. Il échoue sur `52c2733` (décollage refusé à 272 m
+de la ligne).
+
+**Ce qui reste.** Une voiture de la voie des stands **encore dans l'entrée** au décollage
+(avant le muret) compte toujours, même si elle sera derrière le muret à l'atterrissage : tant
+qu'elle n'a pas atteint le muret, elle peut encore passer côté piste, et prédire qu'elle ne le
+fera pas demanderait une borne sur ce qu'une voiture peut faire au volant en une fraction de
+seconde. Le décollage reste alors refusé quand cette voiture serait dessous (9 cas sur 369
+dans la reproduction, tous avec une file qui longe la ligne du muret à 5 cm dès l'entrée ;
+les voitures de l'ordinateur roulent dans la voie, à 1,65 m du muret). Non relu par un
+relecteur indépendant ; pas essayé au volant.
 
 ## 3. Mise en scène
 

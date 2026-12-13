@@ -428,6 +428,42 @@ test('cars in the pit lane, behind the pit wall, change nothing to a take-off on
   t.diagnostic(`accident along the pit wall, 4 cars queued behind the wall: ${told(queued.fl)}, as without them`);
 });
 
+test('a take-off in the 60 m before the pit wall, coming down alongside it: cars of the pit lane hugging the wall change nothing', (t) => {
+  // (finding 25 of the fourth review pass. A car that took off on the track side before the wall, in the pit entry where no
+  // wall stands yet, was not "alongside the wall": every car of the pit lane counted, also those behind the wall where it
+  // comes down. Its landing place on paper is a little beyond the line of the wall (the wall stops it on the track side),
+  // so a queue of cars running a few centimetres from the wall on the other side refused the take-off or moved the
+  // landing. The side of the wall a flight comes down on is now the one it reaches the wall on: told from its straight path)
+  const pit = track.pit, dC = pit.side * (pit.wallD + pit.wallThickness / 2 + 0.93 + 0.05);   // 5 cm from the wall
+  const run = (rel, dA, q0, queue) => {
+    const f = field(track, 2 + queue), [a, b] = f.cars;
+    const at = (r) => track.length + r - f.s0;
+    f.put(b, at(rel), dA + 0.93, 188, hold(188, dA + 0.93)); f.put(a, at(rel) - LENGTH - 2.5, dA, 262, hold(262, dA));
+    for (let i = 0; i < queue; i++) {
+      const c = f.cars[2 + i];
+      f.put(c, at(q0) + i * 5.4, dC, 79, (car) => { car.inThrottle = 0.3; car.inBrake = 0; car.inSteer = Math.max(-0.2, Math.min(0.2, (dC - car.d) * 0.08 - car.headingError * 1.5)); });
+      c.inPit = true;
+    }
+    const fl = fly(f, 4).find((x) => x.car === a);
+    return { fl, x: a.x, z: a.z, inPit: a.inPit, rel: relativeS(track, a.s), d: a.d };
+  };
+  let cases = 0;
+  for (const rel of [-288, -280, -272, -264, -256, -248]) for (const dA of [-6.6, -6.9]) for (const k of [20, 32]) {
+    const alone = run(rel, dA, 0, 0);
+    if (!alone.fl) continue;
+    const label = `accident ${-rel} m before the line, ${dA} m across, the queue from ${Math.max(-234, rel + k)} m`;
+    const queued = run(rel, dA, Math.max(-234, rel + k), 8);
+    assert.ok(alone.rel > pit.wallStartS && !alone.inPit, `${label}: it comes down on the track side, alongside the wall`);
+    assert.ok(queued.fl, `${label}: the take-off happens, as without them (not refused for the cars behind the wall)`);
+    assert.equal(queued.fl.seconds, alone.fl.seconds, `${label}: the flight lasts as long as without them`);
+    assert.ok(Math.hypot(queued.x - alone.x, queued.z - alone.z) < 1e-9, `${label}: the car ends exactly where it ends without them`);
+    assert.equal(queued.fl.overlapAtLanding, 0);
+    cases++;
+  }
+  assert.ok(cases >= 20, `${cases} take-offs before the wall`);
+  t.diagnostic(`${cases} take-offs in the 60 m before the pit wall, 8 cars 5 cm behind the wall: every flight as without them`);
+});
+
 test('one car alone using the reset key as well (it stops dead under the car in flight): not enough to reach the last resort', (t) => {
   // (second pass of the independent review, its adversary and one of the cases it found: a car that is passed, speeds up
   // when nearly passed so as to be let go, brakes hard while the car in flight drifts back, then presses reset when that

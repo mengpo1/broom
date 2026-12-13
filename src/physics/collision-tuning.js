@@ -55,6 +55,7 @@ export const COLLISION_TUNING = {
   flightSideClearance: 0.4,      // m between the two cars side by side at the landing: the car is thrown a little to the side
                                  // it was already on, so that it does not come down in the path of the car it flew over
   flightTimeCarMax: 1.1,         // s: longest flight of the hard accident (0.85 s measured, more only when needed to get past)
+  flightWallSideMargin: 0.3,     // m: a flight that reaches the pit wall at least this far from its line is known to be on that side (pit lane or track)
   flightHoldTime: 0.12,          // s before the planned landing from which the place where the car will come down is looked at
   flightHoldMax: 0.5,            // s: the landing waits at most this long when the car is not past the other one yet although
                                  //    still gaining on it (that car sped up more than expected)
