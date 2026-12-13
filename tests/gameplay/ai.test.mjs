@@ -7,6 +7,7 @@ import { getCircuit, CIRCUITS } from '../../src/tracks/track-catalog.js';
 import { Race, RACE_PHASE, SIM_DT } from '../../src/gameplay/race.js';
 import { RULE_PRESETS } from '../../src/gameplay/rules.js';
 import { DRIVERS } from '../../src/vehicles/liveries.js';
+import { putBackOnTrack } from '../../src/physics/car-physics.js';
 
 function run(circuit, count, laps, rules = 'racing', difficulty = 'pro', watch = null) {
   const track = buildTrack(getCircuit(circuit));
@@ -86,5 +87,27 @@ test('every circuit of the three seasons can be raced by the computer', () => {
     const { race } = run(def.id, 6, 1, 'arcade', 'amateur');
     assert.equal(race.phase, RACE_PHASE.FINISHED, `${def.id} finished`);
     assert.ok(race.cars.filter((c) => c.finished).length >= 5, `${def.id}: field finished`);
+  }
+});
+
+test('a computer car in the pit lane follows it whatever the rules: in arcade too it does not scrape the pit wall', () => {
+  // (fifth pass of the independent review. The routing of the pit lane was only used with pit stops (racing rules): in
+  // arcade a computer car put back in the pit lane by the last resort of a flight drove along the wall for 15 s, against
+  // it, 348 contacts. It now follows the lane like a car that has made its stop)
+  for (const rules of ['arcade', 'racing']) {
+    const track = buildTrack(getCircuit('kestrel-fields')), pit = track.pit;
+    const race = new Race({ track, laps: 3, entries: DRIVERS.slice(0, 8).map((driver) => ({ driver })), rules: RULE_PRESETS[rules], difficulty: 'pro', seed: 11 });
+    while (race.time < 20) { race.step(SIM_DT); race.eventCount = 0; }
+    const car = race.cars[5];
+    car.inPit = true; putBackOnTrack(car, track, track.length - 200, pit.side * pit.laneD, null); car.inPit = true;
+    let walls = 0, out = null, t = 0;
+    while (t < 25) {
+      race.step(SIM_DT); t += SIM_DT;
+      for (let e = 0; e < race.eventCount; e++) if (race.events[e].car === car.index && race.events[e].type === 'wall') walls++;
+      race.eventCount = 0;
+      if (out === null && !car.inPit) out = t;
+    }
+    assert.equal(walls, 0, `${rules}: ${walls} contacts with a wall in the pit lane`);
+    assert.ok(out !== null && out < 20, `${rules}: it leaves the pit lane (after ${out?.toFixed(1)} s)`);
   }
 });

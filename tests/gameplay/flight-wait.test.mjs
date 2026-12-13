@@ -13,7 +13,7 @@ import test from 'node:test';
 import assert from 'node:assert/strict';
 import { buildTrack, relativeS } from '../../src/tracks/track-builder.js';
 import { getCircuit } from '../../src/tracks/track-catalog.js';
-import { startHop, requestReset, placeCar } from '../../src/physics/car-physics.js';
+import { startHop, startAirborne, requestReset, placeCar } from '../../src/physics/car-physics.js';
 import { COLLISION_TUNING as T } from '../../src/physics/collision-tuning.js';
 import { field, hold, parked, shadow, switching, watchFlights, SIM_DT, CAR_STATE, KMH, bodyOverlap } from './flight-helpers.mjs';
 
@@ -607,4 +607,73 @@ test('last resort for a car that came down over the pit lane: it is put back in 
   const rel = relativeS(track, a.s), alongside = rel >= pit.wallStartS && rel <= pit.wallEndS;
   if (alongside) assert.equal(a.inPit, Math.abs(a.d) > pit.wallD, 'it is known to be on the side of the pit wall where it stands');
   t.diagnostic(`a pit lane full of cars four abreast: the car is put back ${a.inPit ? 'in the pit lane' : 'on the track'} after ${((down - up) * SIM_DT).toFixed(2)} s, ${Math.abs(a.d).toFixed(1)} m from the centre line, in no car, and is not moved afterwards`);
+});
+
+test('a flight that reaches the nose of the pit wall across its line: never pushed by the wall into a car of the pit lane', (t) => {
+  // (fifth pass of the independent review. A car that reaches the start of the pit wall with its body across the line of
+  // the wall is moved at once, in one step, to the side it is marked on (up to 1.2 m). A flight that came down there, or
+  // a few centimetres before, was set down on a free place "on paper", then moved by the wall into a car of the pit lane
+  // running beside the wall: 2 flights out of about 1 700 in the reviewer's search, up to 1.02 m inside. The landing now
+  // also looks at the place where the wall will put it, and waits, as over any car, when that place is not free)
+  const pit = track.pit, s = pit.side, time = 0.85;
+  let cases = 0, moved = 0, waited = 0;
+  for (const kmh of [110, 130, 150]) for (const e of [0.02, 0.05, 0.1, 0.15]) for (let k = 0; k <= 20; k++) {
+    const f = field(track, 2), [a, c] = f.cars, at = (rel) => track.length + rel - f.s0;
+    const v = kmh / KMH, travel = v * time - 0.5 * T.airDecel * time * time;
+    const land = pit.wallStartS - 1.5 + k * 0.1;                       // where it comes down on paper: from 1.5 m before the wall to 0.5 m after
+    f.put(a, at(land - travel), s * (pit.wallD + e), kmh, parked());   // e: how far its centre is past the line of the wall, on the side of the pit lane
+    f.put(c, at(pit.wallStartS - 0.2), s * (pit.wallD + 2.1), 0, parked()); c.inPit = true;   // a car of the pit lane, at the nose of the wall: free of it on paper
+    let up = -1, down = -1, overlap = 0, after = 0, jump = 0, wait = false;
+    for (let i = 0; i < 300; i++) {
+      if (up < 0 && f.step >= 2) { startAirborne(a, time, true, null); up = i; }
+      const st = a.state, d0 = a.d;
+      f.tick();
+      if (a.airWaiting) wait = true;
+      if (st === CAR_STATE.AIRBORNE && a.state !== CAR_STATE.AIRBORNE && down < 0) { down = i; overlap = bodyOverlap(a, c); jump = Math.abs(a.d - d0); }
+      else if (down >= 0 && i - down <= 3) after = Math.max(after, bodyOverlap(a, c));
+    }
+    const label = `${kmh} km/h, ${e} m past the line, down on paper ${(land - pit.wallStartS).toFixed(1)} m from the wall`;
+    assert.ok(down > up, `${label}: the flight ends`);
+    assert.equal(overlap, 0, `${label}: set down ${overlap.toFixed(2)} m inside the car of the pit lane`);
+    assert.equal(after, 0, `${label}: moved by the wall ${after.toFixed(2)} m into the car of the pit lane just after it came down`);
+    cases++; if (jump > 0.5) moved++; if (wait) waited++;
+  }
+  assert.ok(waited >= 20, `${waited} landings waited for the place where the wall puts the car`);
+  t.diagnostic(`${cases} flights reaching the nose of the pit wall across its line: ${waited} landings waited (the car was moved by the wall in the air, over the car of the pit lane), ${moved} still moved by the wall as they came down, on a free place; none in a car`);
+});
+
+test('last resort for a car over a pit lane with room only on the side of the garages: it is put back there, where it is', (t) => {
+  // (fifth pass of the independent review. A car of the pit lane put back by the last resort was tried on two lines only:
+  // its own and the line of the lane. With cars three abreast from the wall it went back 100 to 150 m, often out of the
+  // pit lane and onto the track, though the side of the garages was free. The whole width of the lane is now tried)
+  const pit = track.pit, queue = 90;
+  const f = field(track, 2 + queue), [a, b] = f.cars, at = (rel) => track.length + rel - f.s0;
+  let flown = false;
+  f.put(b, at(-290), -7.2 + 0.93, 188, hold(188, -10.2 + 0.93));
+  f.put(a, at(-290) - LENGTH - 2.5, -7.2, 262, switching(hold(262, -10.2), () => flown, parked()));
+  for (let i = 0; i < queue; i++) {
+    const c = f.cars[2 + i], dC = -(10.7 + 2.0 * (i % 3));
+    let stopped = false;
+    f.put(c, at(-244) + Math.floor(i / 3) * 5.2, dC, 79, (car) => {
+      if (stopped || a.state === CAR_STATE.AIRBORNE) { stopped = true; car.inThrottle = 0; car.inBrake = car.speed > 0.5 ? 1 : 0; car.inSteer = 0; return; }
+      car.inThrottle = 0.3; car.inBrake = 0; car.inSteer = Math.max(-0.2, Math.min(0.2, (dC - car.d) * 0.08 - car.headingError * 1.5));
+    });
+    c.inPit = true;
+  }
+  let down = -1, put = false, overlap = 0, back = 0, sideways = 0;
+  for (let i = 0; i < 120 * 8; i++) {
+    const st = a.state, resets = a.resets, s0 = a.s, d0 = a.d;
+    f.tick();
+    if (a.state === CAR_STATE.AIRBORNE) flown = true;
+    if (st === CAR_STATE.AIRBORNE && a.state !== CAR_STATE.AIRBORNE && down < 0) {
+      down = i; put = a.resets > resets; back = s0 - a.s;
+      for (const o of f.cars) if (o !== a && !o.removed && o.state !== CAR_STATE.AIRBORNE) overlap = Math.max(overlap, bodyOverlap(a, o));
+    } else if (down >= 0 && i - down <= 120) sideways = Math.max(sideways, Math.abs(a.d - d0));
+  }
+  assert.ok(put, 'by the last resort: the cars three abreast are under it for the whole of the longest wait');
+  assert.equal(overlap, 0, `put back ${overlap.toFixed(2)} m inside a car`);
+  assert.ok(a.inPit && Math.abs(a.d) > pit.wallD, 'put back in the pit lane');
+  assert.ok(back < 3, `put back ${back.toFixed(1)} m behind where it was`);
+  assert.ok(sideways < 0.05, `then moved ${sideways.toFixed(2)} m sideways in one step`);
+  t.diagnostic(`cars three abreast in the pit lane: the car is put back ${back.toFixed(1)} m behind where it was, ${(Math.abs(a.d) - pit.wallD).toFixed(1)} m from the wall, in no car`);
 });

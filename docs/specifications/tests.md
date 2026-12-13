@@ -45,6 +45,20 @@ build.
 | Comparaison pas à pas avec `dc8b823` (scripts des relecteurs) | deux simulations jumelles, chaque champ de chaque voiture à chaque pas | sur ce build : 400 arrivées, 2 pas diffèrent, tous deux un décollage avec une voiture déjà en vol. Par les relecteurs sur les commits relus : 18 000, 12 500, 3 500 puis 700 arrivées et 128 courses ; tous les pas qui diffèrent ont un vol dont l'atterrissage attend, ou un décollage avec une voiture déjà en vol |
 | Déterminisme à 120 Hz | `npm test` | réussi |
 
+**Après la relecture des corrections de la quatrième passe** (trois défauts plus anciens de la
+voie des stands, constats 30 à 32, `collisions.md` § 2 quater), comparé à `a69cde3` :
+
+| Suite | Commande | Résultat |
+|---|---|---|
+| Simulation et logique | `npm test` | **133 / 133** : les 130 précédents inchangés ; 3 nouveaux (2 dans `flight-wait.test.mjs`, 1 dans `ai.test.mjs`), qui échouent tous les trois sur `a69cde3` |
+| Pelotons hostiles | `node work/scripts/flight-wait-stress.mjs 3000` | **identiques** à `a69cde3` : 4 663 vols, 0 posée dans une autre, 1 remise en piste |
+| Courses à 20 voitures | `node work/scripts/dense-pack-races.mjs` | **identiques** (54 courses, mêmes chiffres) |
+| 21 courses à 16 voitures | `node work/scripts/race-rules-comparison.mjs` | **identiques** |
+| Comparaison pas à pas avec `a69cde3` (script du relecteur) | courses de l'ordinateur, chaque champ de chaque voiture à chaque pas | 54 courses à 16 voitures et 36 à 20 : **0 pas différent** |
+| Mesures de référence E1 à E5, conduite | `collision-comparison.mjs`, `driving-report.mjs` | identiques à `a69cde3` |
+| Vols vers une file dans la voie des stands (script du relecteur) | 4 × 430 scénarios | 0 voiture posée dans une autre (1 avant) ; remises en piste depuis la voie : sur place avec deux ou trois files de front |
+| Navigateur, banc d'essai, séquences | — | **non refaits** pour ces corrections |
+
 Ce que cette exécution **ne** dit **pas** : que le comportement convient. L'attente au-dessus
 d'une voiture, le recul, le dernier recours et les vols qui ne retombent pas devant sont à
 juger à l'écran et à arbitrer (`lot5-validation.md` § 6).
@@ -73,6 +87,9 @@ rapide qu'au décollage, sans saut de hauteur, et finit par un atterrissage.
 - ✅ a flight that begins in the pit entry and comes down in the pit lane: the cars queued there are under it like any others *(troisième passe, constat 18)*
 - ✅ one car alone that stops dead under a car in flight still going fast: the car in flight flies on past it *(troisième passe, constat 19)*
 - ✅ last resort for a car that came down over the pit lane: it is put back in the pit lane, on a free place, and stays there *(quatrième passe, constat 24 ; 100 voitures)*
+- ✅ a take-off in the 60 m before the pit wall, coming down alongside it: cars of the pit lane hugging the wall change nothing *(après la quatrième passe, constat 25)*
+- ✅ a flight that reaches the nose of the pit wall across its line: never pushed by the wall into a car of the pit lane *(relecture de la quatrième passe, constat 30 ; 252 vols)*
+- ✅ last resort for a car over a pit lane with room only on the side of the garages: it is put back there, where it is *(relecture de la quatrième passe, constat 31)*
 
 Chaque vol de chaque test est aussi contrôlé sur trois points ajoutés après la seconde passe :
 sa vitesse ne change pas de plus de 4 km/h par pas (hors barrière), il ne reprend pas plus de
@@ -195,6 +212,7 @@ de la PR #4 inchangés, 15 réécrits ou adaptés au lot 5 et devenus 14 (voir �
 - ✅ difficulty levels change the pace
 - ✅ pit stops: with fast attrition, computer drivers stop for tyres or fuel and rejoin
 - ✅ every circuit of the three seasons can be raced by the computer
+- ✅ a computer car in the pit lane follows it whatever the rules: in arcade too it does not scrape the pit wall *(relecture de la quatrième passe, constat 32)*
 
 ### Collisions au sol — `tests/gameplay/collisions.test.mjs`
 

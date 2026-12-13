@@ -853,7 +853,7 @@ pour la raison annoncée. Ce qu'il a **trouvé** :
 
 | N° | Constat | Suite |
 |---|---|---|
-| 24 (**grave**, très difficile à atteindre) | Depuis la correction 18, un vol passé dans la voie des stands peut y attendre jusqu'à la limite. Le dernier recours remettait alors la voiture côté piste alors qu'elle était toujours notée « dans la voie des stands » : au pas suivant le muret la déplaçait de 4,16 m d'un coup, de nouveau dans la voie des stands, à un endroit que personne n'avait vérifié — dans une voiture (0,90 m). Il faut une voie des stands pleine sur quatre files : 100 voitures dans la reproduction ; rien avec 20 voitures en file, ni 48 sur quatre files | Une voiture de la voie des stands est remise dans la voie des stands, sur une place libre, et le côté du muret où elle est notée est celui de la place choisie. Même essai : aucun déplacement latéral, dans aucune voiture. Test (100 voitures) |
+| 24 (**grave**, très difficile à atteindre) | Depuis la correction 18, un vol passé dans la voie des stands peut y attendre jusqu'à la limite. Le dernier recours remettait alors la voiture côté piste alors qu'elle était toujours notée « dans la voie des stands » : au pas suivant le muret la déplaçait de 4,16 m d'un coup, de nouveau dans la voie des stands, à un endroit que personne n'avait vérifié — dans une voiture (0,90 m). Il faut une voie des stands pleine sur quatre files : 100 voitures dans la reproduction ; rien avec 20 voitures en file, ni 48 sur quatre files. *Correction après la relecture suivante : sur `01f7c7a`, il se reproduit avec 41 voitures sur une seule file ; « 100 voitures » était la reproduction, pas un minimum* | Une voiture de la voie des stands est remise dans la voie des stands, sur une place libre, et le côté du muret où elle est notée est celui de la place choisie. Même essai : aucun déplacement latéral, dans aucune voiture. Test (100 voitures) |
 | 25 (**grave si un décollage annulé compte comme une trajectoire modifiée** ; conditions étroites ; **corrigé après la quatrième passe**, voir « Le côté du muret d'un vol parti avant le muret ») | Dans les 60 m qui précèdent le muret, une voiture qui décolle côté piste et retombe le long du muret voit encore les voitures de la voie des stands : 6 accidents sur 138 annulés (le contact reste un tamponnage), uniquement avec une voiture en vol à 6,9 m de l'axe et une file placée à 5 cm du muret ; aucun avec la file à 0,85 m du muret ou plus | Le côté du muret où le vol retombe est prédit dès le décollage ; les voitures de la voie des stands le long du muret ne comptent plus pour lui. Test |
 | 26 (moyen) | « Elle continue son vol » était tout ou rien : une seconde voiture, plus rapide, arrivant sous la voiture en vol au moment où celle-ci finissait de passer une voiture arrêtée la faisait s'arrêter en l'air et reculer de 5 m au-dessus de la voiture arrêtée. Deux voitures adverses atteignaient ainsi le dernier recours 5 fois sur 4 000 essais (0 à la passe précédente, mais 731 vols de plus de 3,2 s au lieu de 87) | Voiture par voiture : une voiture déjà laissée partir ne demande rien de plus. Même trace : plus de recul. Même recherche : 57 vols de plus de 3,2 s, 9 remises en piste, aucune dans une voiture — deux voitures adverses atteignent toujours le dernier recours, comme annoncé |
 | 27 (moyen, pour information) | Une voiture seule : 3,10 s au-delà du plan au pire (15 200 essais), pas de dernier recours | Voir « Le dernier recours » |
@@ -993,6 +993,47 @@ seconde. Le décollage reste alors refusé quand cette voiture serait dessous (9
 dans la reproduction, tous avec une file qui longe la ligne du muret à 5 cm dès l'entrée ;
 les voitures de l'ordinateur roulent dans la voie, à 1,65 m du muret). Non relu par un
 relecteur indépendant ; pas essayé au volant.
+
+### Relecture des corrections de la quatrième passe : trois défauts plus anciens
+
+Un relecteur indépendant a relu les corrections de la quatrième passe (`81b5580`) : elles
+tiennent, sans régression, sur les courses comme sur les pelotons hostiles. Il a relevé trois
+défauts antérieurs, corrigés ici sur `a69cde3` (scripts de reproduction du relecteur, hors
+dépôt) :
+
+| N° | Constat | Suite |
+|---|---|---|
+| 30 (moyen) | Une voiture qui touche le sol **au tout début du muret**, le corps à cheval sur la ligne du muret, est déplacée par le muret de 1,1 m sur le côté en un pas (`collideBoundaries` la met du côté où elle est notée) et finit 1,02 m dans une voiture de la file qui longe le muret : la place avait été vérifiée « sur le papier », pas là où le muret la met. 2 vols sur environ 1 700 dans la recherche du relecteur | L'atterrissage regarde aussi **la place où le muret mettra la voiture** (`wallShift`, dans `holdLanding`) quand elle atteint le début du muret en l'air ou dans les 0,12 s (`flightHoldTime`) de roulage qui suivent son contact avec le sol ; si une voiture y est, l'atterrissage attend comme au-dessus de n'importe quelle voiture. La voiture franchit alors le nez du muret en l'air, y est déplacée comme avant (le muret retient déjà une voiture en vol de son côté), et se dégage de la voiture de dessous. Test |
+| 31 (faible) | La remise en piste d'une voiture de la voie des stands (dernier recours, constat 24) n'essayait que deux lignes : la sienne et celle de la voie. La moitié côté garages n'était jamais essayée : avec une file sur trois de front, la voiture reculait de 104 à 156 m et finissait souvent sur la piste | **Toute la largeur de la voie** est essayée : sa ligne, la ligne de la voie, puis des lignes à environ un mètre l'une de l'autre du muret aux garages. Test |
+| 32 (faible) | En règles arcade (sans arrêts aux stands), une voiture de l'ordinateur laissée dans la voie des stands frottait le muret pendant 15 s (348 contacts) : le guidage de la voie n'était suivi qu'en règles course | Une voiture **dans la voie des stands** suit la voie quelles que soient les règles (comme une voiture qui a fait son arrêt) ; aller aux stands reste réservé aux règles avec arrêts. Test |
+
+**Mesures** (sur ce commit, comparées à `a69cde3`) :
+
+- recherche du relecteur (vols depuis l'entrée des stands vers une file aléatoire, 4 × 430
+  scénarios, 1 248 vols) : **0 voiture posée dans une autre** (1 avant), 0 déplacement de côté
+  après une remise en piste ; 77 remises en piste au lieu de 75 (les vols qui attendent
+  maintenant au nez du muret, au-dessus d'une file pleine). Remises en piste depuis la voie :
+  avec deux ou trois files, la voiture est remise **là où elle est** (au lieu de 104 à 156 m en
+  arrière) et reste dans la voie ; seule une file sur quatre de front, qui occupe toute la
+  largeur, la fait encore reculer (de 105 à 156 m), et elle finit sur la piste si elle repasse
+  avant le début du muret ;
+- 252 vols dirigés vers le nez du muret, le corps à cheval sur la ligne, une voiture de la voie
+  à côté : **36 dans la voiture avant, 0 après** (c'est le nouveau test) ;
+- voiture de l'ordinateur remise dans la voie des stands, trois circuits, trois endroits :
+  en arcade, **0 contact avec le muret** (348, 190 et 54 avant), sortie de la voie en 16,3 s,
+  10,0 s et 4,6 s ; en règles course, inchangé ;
+- hors de ces cas, rien ne change : 3 000 pelotons hostiles **identiques** (4 663 vols, mêmes
+  chiffres à l'unité) ; 54 courses à 20 voitures identiques ; 21 courses à 16 voitures
+  identiques ; courses de l'ordinateur comparées pas à pas, chaque champ de chaque voiture à
+  chaque pas : **90 courses (54 à 16 voitures, 36 à 20) identiques**, 0 pas différent ;
+  références E1 à E5 et 165 valeurs de conduite identiques ; `npm test` : 133 / 133 (les trois
+  nouveaux tests échouent sur `a69cde3`).
+
+**Ce qui reste.** Une voiture qui touche le sol plus loin avant le nez du muret et l'atteint en
+roulant plus de 0,12 s après (une épave qui glisse, constat 29) est toujours déplacée par le
+muret sans que la place soit regardée : c'est la règle des stands, antérieure à ce travail, et
+ce n'est plus un atterrissage. Ces corrections **n'ont pas été relues par un relecteur
+indépendant** au moment où elles sont écrites ; pas essayées au volant.
 
 ## 3. Mise en scène
 

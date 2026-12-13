@@ -99,6 +99,32 @@ function flightSide(car, lx, lz) {
   if (-dp > far - margin) return null;
   return dp > pit.wallD;
 }
+/**
+ * How far sideways will the pit wall move the car in flight that comes down at (lx, lz), when it reaches the start of
+ * the wall in the air, or within `reach` metres of rolling after it has come down? A car that reaches the nose of the
+ * wall with its body across the line of the wall is moved at once, in one step, to the side it is marked on
+ * (car-physics.js, collideBoundaries: by up to its half-width plus half the wall, about 1.2 m), and a car further from
+ * the line is kept off it: the place where it comes down is then not the place where it ends. Returns the change of its
+ * offset (metres, in the direction of d), 0 when the wall does not move it (alongside the wall already, the wall keeps
+ * it on its side all along, in the air too: the place where it is is where it ends).
+ */
+function wallShift(car, lx, lz, reach) {
+  if (!course) return 0;
+  const pit = course.pit, own = relativeS(course, car.s);
+  if (own >= pit.wallStartS || own + Math.hypot(lx - car.x, lz - car.z) + reach + 5 < pit.wallStartS) return 0;
+  const n = course.n, k = car.segIndex;
+  const hint = k < 0 ? -1 : (((k + Math.round(((lx - car.x) * course.tx[k] + (lz - car.z) * course.tz[k]) / course.ds)) % n) + n) % n;
+  locateOnTrack(course, lx, lz, hint, landing);
+  const down = own + relativeS(course, landing.s - car.s);
+  if (down + reach < pit.wallStartS || down > pit.wallEndS) return 0;
+  // its offset where it reaches the start of the wall: on its straight path in the air (as flightSide), or where it came
+  // down when it is on the ground by then; it is marked on the side of the line it is on there
+  const d = down > pit.wallStartS ? car.d + (landing.d - car.d) * (pit.wallStartS - own) / Math.max(1e-6, down - own) : landing.d;
+  const half = pit.wallThickness / 2 + car.params.halfWidth, lp = landing.d * pit.side;
+  const to = d * pit.side > pit.wallD ? Math.max(lp, pit.wallD + half) : Math.min(lp, pit.wallD - half);
+  return (to - lp) * pit.side;
+}
+
 let touched = new Uint8Array(32);         // per car: its body touched another car in this step
 let apart = new Int16Array(256);          // pairs of cars close to each other whose bodies did not touch
 
@@ -511,6 +537,10 @@ function holdLanding(car, cars, dt, track, emit) {
   const ahead = Math.max(1, Math.ceil(left / dt - 1e-6)) * dt;
   const travel = speed > 0 ? Math.max(0, speed * ahead - 0.5 * decel * ahead * ahead) : Math.min(0, speed * ahead + 0.5 * decel * ahead * ahead);
   const lx = car.x + ux * travel, lz = car.z + uz * travel;
+  // and where it ends if the pit wall moves it as it reaches the start of the wall (wallShift): there too, the place must
+  // be free (the wall does not look at the cars it moves it into)
+  const shift = wallShift(car, lx, lz, Math.max(0, natural) * T.flightHoldTime);
+  const si = landing.index, sx = shift ? lx + course.nx[si] * shift : lx, sz = shift ? lz + course.nz[si] * shift : lz;
   // not past the car that threw it up yet, though still gaining on it
   let wait = false;
   const other = car.launchOther >= 0 ? cars[car.launchOther] : null;
@@ -538,6 +568,10 @@ function holdLanding(car, cars, dt, track, emit) {
     if (!under) {
       const dx = o.x + vb[0] * ahead - lx, dz = o.z + vb[1] * ahead - lz;
       under = dx * dx + dz * dz <= 30 && boxOverlap(car, o, dx, dz, T.flightClearance * 0.5) > 0;
+      if (!under && shift) {
+        const ex = o.x + vb[0] * ahead - sx, ez = o.z + vb[1] * ahead - sz;
+        under = ex * ex + ez * ez <= 30 && boxOverlap(car, o, ex, ez, T.flightClearance * 0.5) > 0;
+      }
     }
     if (!under) continue;
     // its speed along the line of the car in flight, and how far the car in flight still has to gain on it to be past it
@@ -650,19 +684,23 @@ function standsClear(car, cars) {
 /**
  * Last resort of a flight whose landing has waited flightWaitMax in all: the car is taken out of the air and put
  * back on the track, stationary, on the nearest free place behind where it is (its own line first, then the middle
- * of the road, then either side), as a car that has left the road is (same protection, same event). Always done:
- * returns true.
+ * of the road, then either side; a car of the pit lane, alongside the wall, across the whole width of the lane), as a
+ * car that has left the road is (same protection, same event). Always done: returns true.
  */
 function putBack(car, cars, track, emit) {
   if (track) {
     const pit = track.pit, s0 = car.s, d0 = car.d, room = Math.max(0, track.halfWidth - car.params.halfWidth - 0.5);
     const own = clamp(d0, -room, room), lane = car.inPit;
+    // (the lane between the wall and the garages, for the centre of the car: lines about a metre apart)
+    const wallSide = pit.wallD + pit.wallThickness / 2 + car.params.halfWidth + 0.1, garageSide = pit.outerD - car.params.halfWidth - 0.1;
+    const laneLines = Math.max(2, Math.round(garageSide - wallSide) + 1);
     for (let k = 0; k < 160; k++) {
       // a car of the pit lane stays in the pit lane for as long as the place is alongside the pit wall (its own line,
-      // then the line of the lane); otherwise, and for any other car, a place on the track
+      // then the line of the lane, then lines a metre apart across the whole width of the lane, from the wall to the
+      // garages); otherwise, and for any other car, a place on the track
       const rel = relativeS(track, s0 - k * 1.5), inLane = lane && rel >= pit.wallStartS && rel <= pit.wallEndS;
-      for (let i = 0; i < (inLane ? 2 : 4); i++) {
-        placeCar(car, track, s0 - k * 1.5, inLane ? (i === 0 ? d0 : pit.side * pit.laneD) : i === 0 ? own : i === 1 ? 0 : i === 2 ? room * 0.6 : -room * 0.6);
+      for (let i = 0; i < (inLane ? 2 + laneLines : 4); i++) {
+        placeCar(car, track, s0 - k * 1.5, inLane ? (i === 0 ? d0 : i === 1 ? pit.side * pit.laneD : pit.side * (wallSide + (i - 2) * (garageSide - wallSide) / (laneLines - 1))) : i === 0 ? own : i === 1 ? 0 : i === 2 ? room * 0.6 : -room * 0.6);
         // (it is further back than it was: its distance covered in the race goes back by as much)
         if (standsClear(car, cars)) { putBackOnTrack(car, track, car.s, car.d, emit); car.inPit = inLane; car.progress -= k * 1.5; return true; }
       }
