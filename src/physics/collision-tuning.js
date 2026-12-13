@@ -62,9 +62,9 @@ export const COLLISION_TUNING = {
   // While a car is under it, or where it would land, the landing waits too (the place where it comes down is chosen
   // free of every car at the take-off, so this only acts when a car changed its speed or its line during the flight),
   // but not for as long as that car likes: the car in flight gets clear of it, and all the waits of a flight are limited.
-  flightYieldSpeed: 8,           // m/s (29 km/h) kept between the speed of the car in flight and that of any car below it: it
+  flightYieldSpeed: 10,          // m/s (36 km/h) kept between the speed of the car in flight and that of any car below it: it
                                  //    passes it or lets it go, whichever is nearer its own speed. Two lengths of car at that
-                                 //    difference: a car below is left within about 1.2 s, whatever it does. Once it has let
+                                 //    difference: a car below is left within about 1 s, whatever it does. Once it has let
                                  //    a car go, it lets every car below go for the rest of that flight
   flightYieldSlack: 5,           // m/s: once it is passing a car it goes no faster than that speed plus this: a car speeding up
                                  //    below does not pull it along (it is then let go). Smaller, it lets cars go more often and
@@ -78,8 +78,9 @@ export const COLLISION_TUNING = {
   flightWaitMax: 3.5,            // s: the longest a flight can go on beyond its planned time, whatever the reason (the wait
                                  //    above included). One car alone has not been seen to use it up, whatever it does, the
                                  //    reset key included, but not by much: passed nearly to the end (1.2 s), let go over its
-                                 //    whole length (1.2 s), then stopping dead under the car in flight (0.8 s), 3.2 s at the
-                                 //    worst found by searches made for that (docs/specifications/collisions.md). Two cars
+                                 //    whole length (1.2 s), then stopping dead under the car in flight: 2.35 s at the worst
+                                 //    found with the gap of 36 km/h (3.2 s with 29 km/h; work/scripts/flight-wait-one-car-search.mjs,
+                                 //    docs/specifications/collisions.md). Two cars
                                  //    taking turns under it can. Beyond, last resort: the car is put back on the track on a
                                  //    free place, as a car that has left the road is. It is never set down where it is if a
                                  //    car is there

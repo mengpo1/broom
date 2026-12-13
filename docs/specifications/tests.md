@@ -30,6 +30,18 @@ build.
 | Une voiture seule contre un vol | adversaires des relecteurs (`d_one_car`, `d2_one_car_reset`, `d3_one_car_brake`, recherche `c2_climb`), hors dépôt | 20 000, 30 000, 6 000 et 28 200 essais : aucun dernier recours ; au plus 2,22 s, 2,78 s (touche de remise en piste), 0,74 s et **3,17 s** au-delà de la durée prévue, pour une limite de 3,5 s |
 | Courses à 20 voitures | `node work/scripts/dense-pack-races.mjs` | 54 courses terminées, temps des vainqueurs identiques au commit précédent ; 39 vols, attente la plus longue 1,11 s, aucune remise en piste, aucune voiture posée dans une autre |
 | 21 courses à 16 voitures | `node work/scripts/race-rules-comparison.mjs` | temps des vainqueurs identiques à la PR #4 (4 268,55 s) ; 19 courses identiques au commit précédent dans tout ce qui est compté, les deux autres sont celles où un atterrissage attend |
+
+**Après l'arbitrage du 13 décembre 2026** (écart de vitesse de l'attente porté de 29 à 36 km/h,
+`collisions.md` § 2 quater, « Arbitrages rendus »), sur le commit qui l'applique :
+
+| Suite | Commande | Résultat |
+|---|---|---|
+| Simulation et logique | `npm test` | **130 / 130**. Les deux tests de la voiture seule (touche de remise en piste ; voiture qui s'arrête net sous un vol rapide) ne produisaient plus d'attente à 36 km/h : leurs recettes ont été tirées de nouveau, ce sont les pires trouvées à 36 km/h |
+| Une voiture seule contre un vol | `node work/scripts/flight-wait-one-car-search.mjs 20000` (nouveau, dans le dépôt) | 2 × 20 000 essais : au plus **2,35 s** au-delà du plan (2,79 s à 29 km/h, même recherche), aucune remise en piste, aucune voiture posée dans une autre, aucun vol non terminé. La recherche `c2_climb` du second relecteur, hors dépôt, n'a pas été refaite |
+| Pelotons hostiles | `node work/scripts/flight-wait-stress.mjs` | 1 000 pelotons, 1 571 vols : 0 posée dans une autre, vol le plus long 3,69 s, 0 remise en piste ; 3 000 pelotons : 4 663 vols, 0 posée dans une autre, 0 vol non terminé, 1 remise en piste |
+| Courses à 20 voitures | `node work/scripts/dense-pack-races.mjs` | 54 courses terminées, temps des vainqueurs identiques ; 37 vols, attente la plus longue 1,07 s, aucune remise en piste, aucune voiture posée dans une autre |
+| 21 courses à 16 voitures | `node work/scripts/race-rules-comparison.mjs` | temps des vainqueurs identiques (4 268,55 s) ; seules les deux courses du circuit urbain où un atterrissage attend changent |
+| Navigateur, banc d'essai, séquences | — | **non refaits** pour ce changement de réglage |
 | Comparaison pas à pas avec `dc8b823` (scripts des relecteurs) | deux simulations jumelles, chaque champ de chaque voiture à chaque pas | sur ce build : 400 arrivées, 2 pas diffèrent, tous deux un décollage avec une voiture déjà en vol. Par les relecteurs sur les commits relus : 18 000, 12 500, 3 500 puis 700 arrivées et 128 courses ; tous les pas qui diffèrent ont un vol dont l'atterrissage attend, ou un décollage avec une voiture déjà en vol |
 | Déterminisme à 120 Hz | `npm test` | réussi |
 

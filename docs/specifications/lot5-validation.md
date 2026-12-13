@@ -198,12 +198,14 @@ jusqu'à l'arrêt des deux (4 à 5 s), après quoi elle était posée, dans l'au
 encore là.
 
 **La correction.** Tant qu'une voiture est dessous, la voiture en vol **se dégage** : sa
-vitesse est tenue à au moins 29 km/h de celle de toute voiture qui est dessous — elle la
+vitesse est tenue à au moins 36 km/h de celle de toute voiture qui est dessous (29 km/h avant
+l'arbitrage du 13 décembre 2026) — elle la
 dépasse, ou la laisse partir ; une fois qu'elle en a laissé partir une, elle laisse partir
 toutes les autres jusqu'à la fin du vol (sauf si elle les a toutes passées en moins de 0,4 s
 en continuant simplement son vol). Une voiture seule est ainsi quittée en une à trois secondes
-(3,2 s au pire dans des recherches faites pour cela, touche de remise en piste comprise : la
-limite de 3,5 s n'a pas été atteinte par une voiture seule, avec 0,3 s de marge). Rien n'est déplacé à la main, les autres voitures ne sont pas touchées, un vol sans
+(3,2 s au pire à 29 km/h dans des recherches faites pour cela, touche de remise en piste
+comprise, soit 0,3 s de marge ; 2,35 s à 36 km/h sur 40 000 essais, soit environ 1,1 s de
+marge : la limite de 3,5 s n'a pas été atteinte par une voiture seule). Rien n'est déplacé à la main, les autres voitures ne sont pas touchées, un vol sans
 conflit est inchangé. Un vol ne dure jamais plus de 3,5 s au-delà de sa durée prévue. Sa
 vitesse change progressivement (4 km/h par pas au plus) ; si elle reculait en se posant, elle
 est posée à l'arrêt.
@@ -229,7 +231,7 @@ jamais retirée ; une épave après un accident est traitée comme avant.
 | 1 000 pelotons hostiles (`flight-wait-stress.mjs`) : voitures posées dans une autre | 34 | 0 |
 | — vol le plus long ; dernier recours | 6,0 s ; — | 4,35 s ; 1 fois sur 1 573 vols |
 | 54 courses à 20 voitures (`dense-pack-races.mjs`) : attente la plus longue ; dernier recours | 1,6 s ; — | 1,1 s ; 0 |
-| Une voiture seule cherchant à rester dessous (1 458 vols au hasard ; 20 000 et 30 000 essais de l'adversaire du premier relecteur, sans et avec la touche de remise en piste ; 28 200 essais de la recherche du second) | — | 1,6 s ; 2,2 s ; 2,8 s ; 3,2 s au plus ; jamais de dernier recours, mais 0,3 s de marge seulement |
+| Une voiture seule cherchant à rester dessous (1 458 vols au hasard ; 20 000 et 30 000 essais de l'adversaire du premier relecteur, sans et avec la touche de remise en piste ; 28 200 essais de la recherche du second) | — | 1,6 s ; 2,2 s ; 2,8 s ; 3,2 s au plus ; jamais de dernier recours, mais 0,3 s de marge seulement (à 36 km/h, après l'arbitrage : 2,35 s au plus sur 40 000 essais) |
 | Contacts validés E1, E2, E4, E5 ; 165 valeurs de conduite ; 19 des 21 courses à 16 voitures | — | identiques (les deux autres courses sont celles où un atterrissage attend) |
 
 Vidéos du cas extrême (une troisième voiture reste sous la voiture en vol), dans
@@ -291,19 +293,20 @@ suites ».
    affiché reste documenté.
 8. **Les vols qui ne retombent pas devant la voiture heurtée** : ce n'est pas conforme à la
    règle générale, et c'est fréquent en peloton (20 vols sur 34 dans 54 courses à 20 voitures,
-   2 sur 5 dans 21 courses à 16 voitures : en courbe, ou quand la voiture heurtée accélère). À arbitrer :
-   accepter l'exception, ou resserrer les conditions du décollage (`collisions.md` § 2 quater).
+   2 sur 5 dans 21 courses à 16 voitures : en courbe, ou quand la voiture heurtée accélère).
+   **Arbitré le 13 décembre 2026 : exception acceptée**, rien n'est changé au décollage
+   (`collisions.md` § 2 quater, « Arbitrages rendus »).
 9. **Le dernier recours de l'attente en vol** (remise en piste après 3,5 s) : seule
-   téléportation du jeu en vol. À accepter, ou à remplacer par l'une des autres issues
-   décrites, chacune avec son coût. Deux voitures suffisent à le provoquer ; une voiture seule
-   ne l'a pas atteint dans les recherches faites pour cela, mais avec 0,3 s de marge seulement
-   (3,2 s pour 3,5 s). Élargir la marge demande de toucher à un réglage visible (écart de
-   vitesse de 29 à 36 km/h, ou limite à 4 s).
+   téléportation du jeu en vol. **Arbitré le 13 décembre 2026 : gardé**, et la marge d'une
+   voiture seule élargie en portant l'écart de vitesse de 29 à 36 km/h (la limite reste 3,5 s) :
+   2,35 s au pire au lieu de 3,2 s. Deux voitures suffisent toujours à le provoquer.
 10. **Le comportement pendant l'attente** : la voiture en vol ralentit ou garde son élan
-    vivement (29 km/h en 0,07 s), peut reculer au-dessus d'une voiture presque arrêtée (elle
+    vivement (36 km/h en 0,08 s), peut reculer au-dessus d'une voiture presque arrêtée (elle
     est alors posée à l'arrêt), et reste dessinée au-dessus d'une autre pendant une à trois
-    secondes. À juger à l'écran (cas `7` du banc).
+    secondes. **Arbitré le 13 décembre 2026 : accepté tel quel**, à juger à l'écran (cas `7`
+    du banc).
 11. **La marge latérale à l'atterrissage** : aucune aujourd'hui, pour qu'un saut puisse retomber
     tout contre la voiture qu'il a touchée. Prix mesuré par la relecture : 2 atterrissages sur
-    72 050, en peloton hostile, posés 0,1 et 2,3 cm dans une voiture voisine. À accepter, ou à
-    échanger contre des attentes plus fréquentes en peloton.
+    72 050, en peloton hostile, posés 0,1 et 2,3 cm dans une voiture voisine. **Arbitré le 13
+    décembre 2026 : pas de marge** (5 cm feraient passer les attentes de 921 à 1 224 sur 3 000
+    pelotons hostiles, 10 cm à 1 660 et doubleraient le dernier recours).

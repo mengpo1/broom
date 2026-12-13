@@ -64,16 +64,17 @@ par le rasteriseur logiciel SwiftShader).
   - le lieu d'atterrissage est choisi libre de toute voiture : dans un peloton serré il y a
     donc moins de décollages (le contact reste un tamponnage). Si une voiture vient dessous
     pendant le vol, la voiture en vol **s'en dégage** (elle la dépasse ou la laisse partir, à
-    29 km/h d'écart au moins) : une à trois secondes, pendant lesquelles elle est dessinée
+    36 km/h d'écart au moins) : une à trois secondes, pendant lesquelles elle est dessinée
     au-dessus de l'autre, sa vitesse fixée par la règle et non plus par le vol ; au-dessus d'une
     voiture qui rampe elle peut reculer (elle est alors posée à l'arrêt). À juger à l'écran
-    (cas 7 du banc). Un vol ne dure jamais plus de 3,5 s au-delà de sa durée prévue ;
+    (cas 7 du banc ; accepté tel quel à l'arbitrage du 13 décembre 2026). Un vol ne dure jamais plus de 3,5 s au-delà de sa durée prévue ;
     passé ce délai, si des voitures se sont relayées dessous, **la voiture est remise en piste
-    sur une place libre** : c'est la seule téléportation en vol, à arbitrer (`collisions.md`
-    § 2 quater, avec les autres issues possibles et leur coût) ;
+    sur une place libre** : c'est la seule téléportation en vol, gardée à l'arbitrage du 13 décembre 2026
+    (`collisions.md` § 2 quater, « Arbitrages rendus ») ;
   - **la règle « retomber devant » n'est pas tenue en peloton** : 20 vols sur 34 dans 54
     courses à 20 voitures ne retombent pas devant la voiture heurtée (en courbe, ou quand elle
-    accélère). Exception à arbitrer, non conforme à la règle générale ;
+    accélère). Exception non conforme à la règle générale, acceptée à l'arbitrage du 13 décembre
+    2026 ;
   - la mise en scène (vue, assiette de la voiture en vol) n'a pas été réglée pour les vols
     plus longs que 0,85 s ni pour l'attente en l'air ;
   - rétroviseurs : la variante B (+2,5 cm) est dans le jeu comme **proposition** ; A et C se

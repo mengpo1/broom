@@ -540,14 +540,14 @@ il se produit quand même.
 
 Tant qu'une voiture est sous elle (ou là où elle se poserait), la voiture en vol ne se
 contente plus d'attendre : **elle se dégage**. Sa vitesse le long de sa trajectoire est tenue
-à au moins **8 m/s (29 km/h) de la vitesse de toute voiture qui est dessous**
-(`flightYieldSpeed`).
+à au moins **10 m/s (36 km/h) de la vitesse de toute voiture qui est dessous**
+(`flightYieldSpeed` ; 8 m/s, 29 km/h, jusqu'à l'arbitrage du 13 décembre 2026, voir « Arbitrages rendus »).
 
 - Livrée à elle-même, elle continue de perdre 50 km/h par seconde comme dans tout vol.
-- Quand cela l'amènerait à moins de 29 km/h de la vitesse d'une voiture qui est dessous, elle
+- Quand cela l'amènerait à moins de 36 km/h de la vitesse d'une voiture qui est dessous, elle
   prend **la vitesse permise la plus proche** : juste au-dessus (elle garde son élan et
   **passe** cette voiture ; au-dessus d'une voiture arrêtée elle continue de glisser à
-  29 km/h) ou juste en dessous (elle **la laisse partir**).
+  36 km/h) ou juste en dessous (elle **la laisse partir**).
 - Elle ne va jamais plus vite qu'au début de l'attente (hormis cette glissade lente).
 - Quand elle dépasse une voiture, elle ne va pas plus vite que cette vitesse-là, à 18 km/h
   près (`flightYieldSlack`) : une voiture qui accélère dessous ne l'entraîne pas avec elle,
@@ -559,10 +559,10 @@ contente plus d'attendre : **elle se dégage**. Sa vitesse le long de sa traject
   voiture qu'elle a passée en moins de 0,4 s en continuant simplement son vol
   (`flightPassTime` — une voiture vient de s'arrêter net sous elle, comme le fait la touche de
   remise en piste) ne demande rien ; si chaque voiture de dessous est dans ce cas, ou déjà
-  laissée partir (plus rapide qu'elle de 29 km/h), elle continue son vol.
+  laissée partir (plus rapide qu'elle de 36 km/h), elle continue son vol.
 - Sa vitesse rejoint la valeur choisie **progressivement** : 4 km/h par pas au plus
   (`flightYieldRate`, 120 m/s², six fois le freinage d'une voiture, pour que la voiture de
-  dessous ne puisse pas la prendre de vitesse) ; 29 km/h d'écart sont pris en 0,07 s. Un
+  dessous ne puisse pas la prendre de vitesse) ; 36 km/h d'écart sont pris en 0,08 s. Un
   changement de vitesse commencé **est mené à son terme** avant que l'attente puisse finir,
   quand la voiture qu'elle laisse partir est devant elle : derrière une voiture qui freine
   juste devant le lieu d'atterrissage, elle la laisse partir une fois, au lieu de revenir sur
@@ -587,18 +587,19 @@ ni poussées ni ralenties. Ce qui change est la vitesse de la voiture en vol, pe
 conflit seulement.
 
 Conséquence : **quoi que fasse une voiture pour rester dessous, elle est dépassée ou distancée
-en une à trois secondes** — deux longueurs de voiture à 29 km/h d'écart, soit 1,2 s ; le double
+en une à trois secondes** — deux longueurs de voiture à 36 km/h d'écart, soit 1 s environ ; le double
 si elle a d'abord été presque dépassée puis s'est mise à aller plus vite (la voiture en vol
 change alors d'avis une fois, jamais deux) ; davantage si elle s'arrête ensuite net sous la
-voiture en vol, qui doit reculer de dessus (3,2 s au pire dans les recherches adverses, pour
-une limite de 3,5 s : voir « Le dernier recours »).
+voiture en vol, qui doit reculer de dessus (2,35 s au-delà du plan au pire sur 40 000 essais à 36 km/h, 2,79 s à 29 km/h avec la
+même recherche, et 3,17 s à 29 km/h dans celle du second relecteur, pour une limite de 3,5 s : voir
+« Le dernier recours »).
 
 Les autres voitures en vol comptent maintenant comme les autres : dans le plan d'un vol
 (`placeOfFlight` prévoit où chacune sera, en l'air puis posée), dans l'atterrissage, et un
 décollage dont la trajectoire croiserait une voiture déjà en vol est refusé (le contact reste
 un tamponnage).
 
-### Le dernier recours — une exception à arbitrer
+### Le dernier recours — une exception, acceptée (arbitrage du 13 décembre 2026)
 
 Des voitures peuvent encore **se relayer** sous la voiture en vol. Un vol ne dure donc jamais
 plus de **3,5 s au-delà de sa durée prévue** (`flightWaitMax`), tout compris : attente de la
@@ -625,23 +626,30 @@ demande (rester en l'air sans limite ; se poser dans une voiture). Ce que cela p
   jusqu'au bout (1,2 s), laissée partir sur toute sa longueur (1,2 s), puis arrêtée net sous
   la voiture en vol (0,8 s). La limite est à 3,5 s : 0,3 s de marge. Avant les corrections,
   ces deux derniers adversaires atteignaient le dernier recours 52 fois sur 30 000, puis
-  3,54 s. Élargir la marge demande de changer un réglage qui se voit (écart de vitesse porté
-  de 29 à 36 km/h, ou limite portée à 4 s) : laissé à l'arbitrage ;
+  3,54 s. **Arbitrage du 13 décembre 2026 : l'écart est porté de 29 à 36 km/h** pour élargir
+  cette marge (la limite reste 3,5 s). Mesure (`work/scripts/flight-wait-one-car-search.mjs`,
+  20 000 tirages au hasard de chacune des deux recettes des relectures qui s'en sont le plus
+  approchées) : au pire **2,35 s** au-delà du plan à 36 km/h, contre 2,79 s à 29 km/h avec la
+  même recherche ; aucune remise en piste, aucune voiture posée dans une autre. La marge passe
+  donc d'environ 0,3 s à environ 1,1 s ; la recherche du second relecteur n'a pas été refaite ;
 - **deux voitures peuvent le déclencher** (une qui suit, une arrêtée), trois ou quatre le plus
   souvent : c'est le cas qui reste, par construction. Mesuré par le relecteur avec deux
-  voitures adverses qui lisent l'état de la voiture en vol : 9 fois sur 4 000 essais dans
-  l'état final, toujours avec un contact au sol de la seconde voiture ;
-- dans **54 courses à 20 voitures** de l'ordinateur : **0 fois** sur 39 vols (attente la plus
-  longue : 1,11 s) ;
+  voitures adverses qui lisent l'état de la voiture en vol : 9 fois sur 4 000 essais à
+  29 km/h, toujours avec un contact au sol de la seconde voiture (non refait à 36 km/h) ;
+- dans **54 courses à 20 voitures** de l'ordinateur : **0 fois** sur 37 vols à 36 km/h
+  (attente la plus longue : 1,07 s ; à 29 km/h, 0 sur 39 et 1,11 s) ;
 - dans **1 000 pelotons construits pour cela** (5 à 12 voitures, un quart d'entre elles
-  cherchant à rester sous la voiture en vol) : 1 fois sur 1 573 vols (3 fois sur 4 665 vols
-  avec 3 000 pelotons).
+  cherchant à rester sous la voiture en vol) : 0 fois sur 1 571 vols à 36 km/h, 1 fois sur 1 573
+  à 29 km/h ; avec 3 000 pelotons, 1 fois sur 4 663 vols à 36 km/h, 3 fois sur 4 665 à 29 km/h.
+  Avec la limite portée à 4 s au lieu de l'écart (autre option de l'arbitrage, non retenue) :
+  1 fois sur 4 665, mais un vol le plus long de 4,85 s.
 
-Autres réponses possibles à ce cas, non retenues, avec leurs conséquences :
+Autres réponses possibles à ce cas, non retenues, avec leurs conséquences (présentées à l'arbitrage,
+qui a gardé la remise en piste) :
 
 | Possibilité | Ce qu'elle respecte | Ce qu'elle coûte |
 |---|---|---|
-| **Remise en piste sur une place libre** (retenue) | durée bornée ; jamais dans une voiture ; autres voitures intactes | une téléportation, dans un cas qu'il faut plusieurs voitures pour produire |
+| **Remise en piste sur une place libre** (retenue, acceptée le 13 décembre 2026) | durée bornée ; jamais dans une voiture ; autres voitures intactes | une téléportation, dans un cas qu'il faut plusieurs voitures pour produire |
 | Atterrissage sur place, la voiture restant « fantôme » un instant | durée bornée ; pas de téléportation | la voiture est posée dans une autre : c'est le défaut que la demande interdit |
 | Atterrissage sur place avec séparation par les règles de contact | durée bornée ; pas de téléportation | les deux voitures sont écartées d'un mètre en un pas et celle de dessous pénalisée : le défaut grave de la première relecture |
 | Attendre sans limite | pas de téléportation ; jamais dans une voiture | un vol peut ne jamais finir |
@@ -692,22 +700,22 @@ voitures sur une ligne droite, conducteurs tirés au hasard (tenir sa vitesse, f
 un instant quelconque, changer de file, ou chercher à rester sous la voiture en vol), une
 voiture jetée en l'air par peloton.
 
-| Sur 1 000 pelotons | `dc8b823` | Maintenant |
-|---|---|---|
-| Vols | 1 661 | 1 573 |
-| **Voitures posées dans une autre** | **34** (jusqu'à 1,6 m de recouvrement) | **0** |
-| Atterrissages qui ont attendu | 337 | 308 |
-| Attente : médiane / 9 sur 10 en dessous de / la plus longue | 0,30 / 3,63 / 5,19 s | 0,33 / 1,48 / 3,62 s |
-| Vol le plus long | 6,04 s | 4,35 s |
-| Dernier recours (remise en piste) | — | 1 |
-| Vols non terminés | 0 | 0 |
-| Pas en l'air différent de vitesse × pas | 0 | 0 |
-| Voiture plus rapide en l'air qu'au décollage ; valeur non finie | 0 ; 0 | 0 ; 0 |
-| Deux voitures en vol qui se recouvrent en l'air (pelotons) | 42 | 4 |
-| Atterrissages mis en attente plus de deux fois ; le plus | 2 ; 11 fois | 0 ; 2 fois |
-| Pendant une attente : plus grande perte de vitesse en un pas | — (vol libre) | 4 km/h |
-| — attentes où la voiture reprend plus de 7 km/h en l'air ; le plus | — | 48 ; 29 km/h (la glissade) |
-| — attentes où la voiture recule ; le plus loin | — | 29 ; 13,7 m |
+| Sur 1 000 pelotons | `dc8b823` | 29 km/h (`52c2733`) | 36 km/h (arbitrage) |
+|---|---|---|---|
+| Vols | 1 661 | 1 573 | 1 571 |
+| **Voitures posées dans une autre** | **34** (jusqu'à 1,6 m de recouvrement) | **0** | **0** |
+| Atterrissages qui ont attendu | 337 | 308 | 306 |
+| Attente : médiane / 9 sur 10 en dessous de / la plus longue | 0,30 / 3,63 / 5,19 s | 0,33 / 1,48 / 3,62 s | 0,33 / 1,15 / 2,84 s |
+| Vol le plus long | 6,04 s | 4,35 s | 3,69 s |
+| Dernier recours (remise en piste) | — | 1 | 0 |
+| Vols non terminés | 0 | 0 | 0 |
+| Pas en l'air différent de vitesse × pas | 0 | 0 | 0 |
+| Voiture plus rapide en l'air qu'au décollage ; valeur non finie | 0 ; 0 | 0 ; 0 | 0 ; 0 |
+| Deux voitures en vol qui se recouvrent en l'air (pelotons) | 42 | 4 | 4 |
+| Atterrissages mis en attente plus de deux fois ; le plus | 2 ; 11 fois | 0 ; 2 fois | 1 ; 3 fois |
+| Pendant une attente : plus grande perte de vitesse en un pas | — (vol libre) | 4 km/h | 4 km/h |
+| — attentes où la voiture reprend plus de 7 km/h en l'air ; le plus | — | 48 ; 29 km/h (la glissade) | 45 ; 36 km/h (la glissade) |
+| — attentes où la voiture recule ; le plus loin | — | 29 ; 13,7 m | 29 ; 14,2 m |
 
 (L'attente commence 0,12 s avant l'atterrissage prévu : 3,62 s d'attente, c'est 3,5 s au-delà
 de la durée prévue. Avant comme après, trois voitures qui se touchent au même pas peuvent
@@ -718,28 +726,35 @@ travail n'y touche pas. Sur
 le plus long 4,45 s, 3 recours au dernier recours, 82 vols en recul sur 921 attentes, 18,5 m
 au plus. Laisser partir toutes les voitures une fois qu'on en a laissé partir une a fait
 passer le dernier recours de 5 à 1 sur 1 000 pelotons et les reculs de 22 à 29 : c'est
-l'échange, voir « Ce qui reste ».)
+l'échange, voir « Ce qui reste ». À 36 km/h, sur les mêmes 3 000 pelotons : 4 663 vols, aucune
+voiture posée dans une autre, aucun vol non terminé, vol le plus long 4,35 s, 1 recours au
+dernier recours, 81 vols en recul sur 924 attentes, 19,8 m au plus, 99 attentes sur 100 sous
+2,43 s au lieu de 3,12 s. `flight-wait-stress.json` est celui de 36 km/h ; les chiffres de
+la colonne 29 km/h sont ceux de `52c2733`.)
 
 **Courses en peloton dense** (`node work/scripts/dense-pack-races.mjs`,
 `work/benchmarks/dense-pack-races.json` et `-before.json`) : 54 courses de deux tours, départ
 arrêté, 20 voitures conduites par l'ordinateur, sur les 18 circuits.
 
-| Sur 54 courses | `dc8b823` | Maintenant |
-|---|---|---|
-| Courses terminées ; somme des temps des vainqueurs | 54 ; 7 426,04 s | 54 ; 7 426,04 s (identique) |
-| Vols (sauts / accidents / panneaux) | 41 (7 / 29 / 5) | 39 (6 / 28 / 5) |
-| Atterrissages qui ont attendu ; attente la plus longue | 18 ; 1,63 s | 15 ; 1,11 s |
-| Vol le plus long | 2,28 s | 1,97 s |
-| Voitures posées dans une autre ; dernier recours | 0 ; — | 0 ; 0 |
-| Vols causés par une voiture : retombés devant elle / pas devant | 13 / 23 | 14 / 20 |
+| Sur 54 courses | `dc8b823` | 29 km/h (`52c2733`) | 36 km/h (arbitrage) |
+|---|---|---|---|
+| Courses terminées ; somme des temps des vainqueurs | 54 ; 7 426,04 s | 54 ; 7 426,04 s (identique) | 54 ; 7 426,04 s (identique) |
+| Vols (sauts / accidents / panneaux) | 41 (7 / 29 / 5) | 39 (6 / 28 / 5) | 37 (6 / 26 / 5) |
+| Atterrissages qui ont attendu ; attente la plus longue | 18 ; 1,63 s | 15 ; 1,11 s | 14 ; 1,07 s |
+| Vol le plus long | 2,28 s | 1,97 s | 1,93 s |
+| Voitures posées dans une autre ; dernier recours | 0 ; — | 0 ; 0 | 0 ; 0 |
+| Vols causés par une voiture : retombés devant elle / pas devant | 13 / 23 | 14 / 20 | 12 / 20 |
 
 Dans les 21 courses à 16 voitures déjà suivies (`race-rules-comparison.mjs`) : 19 courses sur
 21 sont identiques à `dc8b823` dans tout ce qui est compté ; les deux autres sont celles où un
 atterrissage attend (circuit urbain). Somme des temps des vainqueurs toujours identique à la
 PR #4 (4 268,55 s), 0 saut, 5 accidents dont 3 retombés devant, aucune voiture posée dans une
-autre. Coût de la simulation : 20 à 21 microsecondes par pas de 16 voitures, comme avant.
+autre. Coût de la simulation : 20 à 21 microsecondes par pas de 16 voitures, comme avant. À
+36 km/h, les mêmes totaux (4 268,55 s, 5 accidents dont 3 retombés devant, aucune voiture posée
+dans une autre) ; seules les deux courses du circuit urbain où un atterrissage attend changent
+(temps de course, nombre de contacts, position d'atterrissage à 1 m près).
 
-### Retomber devant : l'exception, chiffrée
+### Retomber devant : l'exception, chiffrée — acceptée (arbitrage du 13 décembre 2026)
 
 La règle générale (« tout décollage franchit la voiture et retombe devant elle ») **n'est pas
 tenue dans tous les cas**, et cette correction ne la tient pas davantage : quand la voiture
@@ -758,9 +773,11 @@ Avec `dc8b823` c'était 13 sur 36 dans les mêmes 54 courses : la proportion n'e
 La règle est tenue quand la voiture heurtée roule droit à vitesse constante ; elle ne l'est pas
 dans plus de la moitié des cas en peloton.
 
-Pistes, sans rien changer avant arbitrage : juger la faisabilité du vol avec l'accélération
-de la voiture heurtée (moins de décollages, un seuil plus haut à la sortie des virages) ;
-allonger encore le vol (au-delà de 1,1 s) ; accepter l'exception.
+Pistes présentées à l'arbitrage : juger la faisabilité du vol avec l'accélération de la voiture
+heurtée (moins de décollages, un seuil plus haut à la sortie des virages) ; allonger encore le
+vol (au-delà de 1,1 s) ; accepter l'exception. **L'exception est acceptée** (13 décembre 2026) :
+rien n'est changé au décollage. À 36 km/h, 20 vols sur 32 ne retombent pas devant dans les 54
+courses (20 sur 34 à 29 km/h).
 
 ### Seconde relecture indépendante, et suites
 
@@ -855,27 +872,53 @@ ensuite ; 400 arrivées comparées pas à pas à `dc8b823` : 2 pas diffèrent, u
 une voiture déjà en vol ; déterminisme (300 pelotons rejoués, identiques) ; ordre des voitures
 (48 scénarios identiques dans les 6 ordres).
 
+### Arbitrages rendus (13 décembre 2026)
+
+Les cinq points laissés au propriétaire ont été tranchés sur la base des mesures de ce chapitre
+et de mesures faites pour l'arbitrage (variantes du réglage, 3 000 pelotons hostiles, 54 courses
+à 20 voitures, recherche adverse d'une voiture seule) :
+
+| Point | Décision | Conséquence dans le code |
+|---|---|---|
+| Dernier recours par remise en piste après 3,5 s | **gardé** | aucune |
+| Vols qui ne retombent pas devant la voiture heurtée | **exception acceptée** | aucune |
+| Comportement visible pendant l'attente (vitesse fixée par la règle, recul, voiture dessinée au-dessus d'une autre) | **accepté tel quel**, à juger au banc (cas `7`) | aucune |
+| Marge latérale à l'atterrissage | **aucune** | aucune |
+| Réglage pour élargir la marge avant le dernier recours | **écart porté de 29 à 36 km/h** (`flightYieldSpeed` 8 → 10 m/s) ; la limite reste 3,5 s | réglage ; les deux tests de la voiture seule réécrits avec les pires recettes trouvées à 36 km/h |
+
+Ce que l'écart de 36 km/h change, mesuré : une voiture seule, au pire 2,35 s au-delà du plan au
+lieu de 2,79 s (même recherche, 40 000 essais) ; pelotons hostiles, 99 attentes sur 100 sous
+2,43 s au lieu de 3,12 s et dernier recours 1 fois sur 4 663 vols au lieu de 3 ; reprise de
+vitesse en l'air jusqu'à 36 km/h (glissade) au lieu de 29 ; courses de l'ordinateur : mêmes
+temps de vainqueurs, aucune voiture posée dans une autre, aucun dernier recours. **Ce changement
+n'a pas été relu par un relecteur indépendant.**
+
 ### Ce qui reste
 
 - **Pendant l'attente, la voiture en vol est dessinée au-dessus d'une voiture**, à 20–60 cm du
   sol : les deux images se recouvrent, comme avant. Ce n'est plus que pour une seconde environ.
 - Pendant l'attente la vitesse de la voiture en vol est **fixée par la règle**, plus par le
   vol : elle freine plus fort qu'en vol libre, ou garde son élan, et peut reprendre jusqu'à
-  29 km/h au-dessus d'une voiture arrêtée (la glissade). Les changements sont progressifs
-  (4 km/h par pas au plus) mais vifs : 29 km/h en 0,07 s.
+  36 km/h au-dessus d'une voiture arrêtée (la glissade). Les changements sont progressifs
+  (4 km/h par pas au plus) mais vifs : 36 km/h en 0,08 s. **Accepté tel quel** à l'arbitrage du
+  13 décembre 2026, à juger au banc (cas `7`).
 - Au-dessus d'une voiture qui rampe ou qui s'arrête, la voiture en vol peut **reculer** (au
   plus 29 km/h ; 29 attentes sur 308 dans les pelotons hostiles, sur 13,7 m au plus, 18,5 m
-  sur 3 000 pelotons) ; elle est alors posée à l'arrêt. C'est gardé en connaissance de cause,
+  sur 3 000 pelotons ; à 36 km/h, 29 sur 306, 14,2 m, et 19,8 m sur 3 000 pelotons) ; elle est
+  alors posée à l'arrêt. C'est gardé en connaissance de cause,
   et les corrections des relectures l'ont rendu plus fréquent (22 → 29) : sans ce recul, une seule
   voiture peut forcer le dernier recours (elle se place dessous, accélère pour être laissée
-  partir, puis s'arrête). Jamais observé dans les courses de l'ordinateur ; à juger à l'écran.
+  partir, puis s'arrête). Jamais observé dans les courses de l'ordinateur ; accepté à
+  l'arbitrage du 13 décembre 2026, à juger à l'écran.
 - **Réserve sur « jamais posée dans une voiture »** : la place est vérifiée sans marge sur les
   côtés (un saut retombe à 1–17 cm de la voiture qu'il a touchée : avec une marge il
   attendrait à côté d'elle). La relecture a compté 2 atterrissages sur 72 050, dans des
   pelotons hostiles, posés 0,1 et 2,3 cm dans une voiture qui roulait à côté ; le contact au
   sol les sépare au pas suivant, comme deux voitures qui se frôlent. Aucun dans les 1 573 et
-  4 665 vols de mes propres pelotons, ni dans les courses. Non corrigé : une marge latérale
-  est un choix (plus d'attentes en peloton), pas une retouche.
+  4 665 vols de mes propres pelotons, ni dans les courses. **Pas de marge : arbitrage du 13
+  décembre 2026.** Mesuré pour l'arbitrage sur 3 000 pelotons : une marge de 5 cm de chaque côté
+  fait passer les attentes de 921 à 1 224 ; une marge de 10 cm, à 1 660, le dernier recours de
+  3 à 6 et les reculs de 82 à 102 ; les courses de l'ordinateur n'en sont presque pas changées.
 - Si l'attente commence au tout dernier pas du vol, la voiture est déjà presque au sol : elle
   remonte à 5 cm et y reste le temps de se dégager (rare : la relecture en a compté 16 sur
   1 201 attentes).
@@ -887,8 +930,9 @@ une voiture déjà en vol ; déterminisme (300 pelotons rejoués, identiques) ; 
   changer de côté (voir « Le côté du muret d'un vol parti avant le muret ») ; le constat 25
   lui-même, une voiture qui longe déjà le muret, est corrigé. Et une épave posée au nez du muret peut glisser dans
   une voiture de la file (constat 29), parce que les voitures des stands ne se heurtent pas.
-- **Une voiture seule** n'a pas atteint le dernier recours, avec 0,3 s de marge seulement
-  (constats 19 et 27).
+- **Une voiture seule** n'a pas atteint le dernier recours : 0,3 s de marge seulement à 29 km/h
+  (constats 19 et 27), environ 1,1 s à 36 km/h (2,35 s au pire sur 40 000 essais, voir « Le
+  dernier recours »).
 - **Deux voitures en vol peuvent encore se croiser en l'air** quand l'une des deux attend
   (4 pelotons hostiles sur 1 000 ; 42 avant) : le plan l'évite au décollage, pas ensuite.
 - Une **épave** reste traversable par les autres voitures (inchangé, antérieur à ce travail).

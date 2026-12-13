@@ -468,9 +468,9 @@ test('one car alone using the reset key as well (it stops dead under the car in 
   // (second pass of the independent review, its adversary and one of the cases it found: a car that is passed, speeds up
   // when nearly passed so as to be let go, brakes hard while the car in flight drifts back, then presses reset when that
   // car is nearly off its tail. The car in flight then passed it a second time, and let it go a second time: 3.5 s, the
-  // last resort. Now a car that has let a car go lets every car go for the rest of its flight)
-  const p = { kmhA: 222.39730809628963, kmhB: 158.96450384054333, kmhC: 233.78943229373544, start: 5.871588298119605, ahead: 4.405154835199937, slower: 8.015139544382691, reach: 6.077314764261246,
-    side: 0.013592571672052134, accelAt: 1.8381864388706164, brake: 36.53938435250893, resetAt: -4.34797805598937, accel2At: 3.5838915274478493, after: 1 };
+  // last resort. Now a car that has let a car go lets every car go for the rest of its flight. The recipe's values were
+  // drawn again when the gap was raised from 29 to 36 km/h: the worst of 20 000 draws, work/scripts/flight-wait-one-car-search.mjs)
+  const p = { kmhB: 176.14365379326046, kmhA: 246.9971039937809, kmhC: 237.99732013838366, start: 9.36811319924891, ahead: 2.511523574590683, slower: 13.41644384386018, reach: 14.77652611862868, side: 0.45442395312711603, accelAt: 0.37953493371605873, brake: 37.034964693011716, resetAt: -3.1217388273216784, accel2At: 3.2239245215896517, after: 2.065338844433427 };
   const f = field(track, 3), [a, b, c] = f.cars, before = hold(p.kmhC, -0.975 - 2.2);
   let phase = 0, resetStep = 0;
   f.put(b, 60, 0.975, p.kmhB, hold(p.kmhB, 0.975)); f.put(a, 60 - LENGTH - 4, -0.975, p.kmhA, hold(p.kmhA, -0.975));
@@ -537,9 +537,9 @@ test('one car alone that stops dead under a car in flight still going fast: the 
   // go, then presses reset 0.7 s later, still under the car in flight, which is doing 130 km/h. "It lets every car below
   // go" then made the car in flight stop in the air at 12 g, overshoot the stopped car by 5 m and fly all the way back
   // over it at 29 km/h: 3.54 s beyond its plan, for a limit of 3.5 s plus the descent. Left to itself it was past that car
-  // in 0.2 s: now it flies on)
-  const p = { kmhA: 247.7348349058491, kmhB: 179.34557065875288, kmhC: 260.7959800138094, start: 5.7971848273836075, ahead: 5.122505801171065, slower: 8.620063050668678, reach: 20.250930211050434, follow: 0.17766703604254874,
-    side: 0.3941283596605065, accelAt: 3.220146701857447, holdAccel: 1.507684234119952, rel2: 8.887926972005522, k2: 8.738192263823022, resetAt: -1.280715405489318 };
+  // in 0.2 s: now it flies on. The recipe's values were drawn again when the gap was raised from 29 to 36 km/h: the worst of
+  // 20 000 draws where the car in flight flies on, work/scripts/flight-wait-one-car-search.mjs)
+  const p = { kmhB: 180.86360081564635, kmhA: 259.6440257690847, kmhC: 256.10581828746945, start: 7.782780660316348, ahead: 0.8671568520367146, slower: 10.75844034133479, reach: 6.479318717494607, follow: 0.2809878687839955, side: 0.0820267835631967, accelAt: 1.7173069911077619, holdAccel: 1.0227341540157795, rel2: 9.655502203386277, k2: 10.199859199579805, resetAt: -3.2166820059064776 };
   const f = field(track, 3), [a, b, c] = f.cars, before = hold(p.kmhC, -0.975 - 2.2);
   let phase = 0;
   f.put(b, 60, 0.975, p.kmhB, hold(p.kmhB, 0.975));
@@ -567,7 +567,7 @@ test('one car alone that stops dead under a car in flight still going fast: the 
   assert.ok(fl.backwards < 0.5, `the car in flight did not fly backwards (${fl.backwards.toFixed(1)} m)`);
   assert.ok(fl.landedSpeed > 20, `it came down still moving (${(fl.landedSpeed * KMH).toFixed(0)} km/h), ahead of the stopped car`);
   assert.ok(fl.waited > 1, `its landing did wait (${fl.waited.toFixed(2)} s)`);
-  t.diagnostic(`one car that stops dead under a car in flight doing 130 km/h: ${told(fl)}`);
+  t.diagnostic(`one car that stops dead under a car in flight still going fast: ${told(fl)}`);
 });
 
 test('last resort for a car that came down over the pit lane: it is put back in the pit lane, on a free place, and stays there', (t) => {
