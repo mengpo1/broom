@@ -122,8 +122,10 @@ function wallShift(car, lx, lz, reach) {
   const d = down > pit.wallStartS ? car.d + (landing.d - car.d) * (pit.wallStartS - own) / Math.max(1e-6, down - own) : landing.d;
   const half = pit.wallThickness / 2 + car.params.halfWidth, lp = landing.d * pit.side;
   const to = d * pit.side > pit.wallD ? Math.max(lp, pit.wallD + half) : Math.min(lp, pit.wallD - half);
+  wallRoll = Math.max(0, pit.wallStartS - down);
   return (to - lp) * pit.side;
 }
+let wallRoll = 0;                          // (wallShift: metres it still rolls on the ground, after it has come down, before the wall moves it)
 
 let touched = new Uint8Array(32);         // per car: its body touched another car in this step
 let apart = new Int16Array(256);          // pairs of cars close to each other whose bodies did not touch
@@ -540,7 +542,11 @@ function holdLanding(car, cars, dt, track, emit) {
   // and where it ends if the pit wall moves it as it reaches the start of the wall (wallShift): there too, the place must
   // be free (the wall does not look at the cars it moves it into)
   const shift = wallShift(car, lx, lz, Math.max(0, natural) * T.flightHoldTime);
-  const si = landing.index, sx = shift ? lx + course.nx[si] * shift : lx, sz = shift ? lz + course.nz[si] * shift : lz;
+  // (when it comes down before the wall, it is moved where it reaches the start of the wall, a little later: that place,
+  // at that time)
+  const si = landing.index, roll = shift ? wallRoll : 0;
+  const sx = shift ? lx + course.nx[si] * shift + ux * roll : lx, sz = shift ? lz + course.nz[si] * shift + uz * roll : lz;
+  const late = ahead + roll / Math.max(1, natural);
   // not past the car that threw it up yet, though still gaining on it
   let wait = false;
   const other = car.launchOther >= 0 ? cars[car.launchOther] : null;
@@ -569,7 +575,7 @@ function holdLanding(car, cars, dt, track, emit) {
       const dx = o.x + vb[0] * ahead - lx, dz = o.z + vb[1] * ahead - lz;
       under = dx * dx + dz * dz <= 30 && boxOverlap(car, o, dx, dz, T.flightClearance * 0.5) > 0;
       if (!under && shift) {
-        const ex = o.x + vb[0] * ahead - sx, ez = o.z + vb[1] * ahead - sz;
+        const ex = o.x + vb[0] * late - sx, ez = o.z + vb[1] * late - sz;
         under = ex * ex + ez * ez <= 30 && boxOverlap(car, o, ex, ez, T.flightClearance * 0.5) > 0;
       }
     }

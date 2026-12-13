@@ -1003,9 +1003,9 @@ dépôt) :
 
 | N° | Constat | Suite |
 |---|---|---|
-| 30 (moyen) | Une voiture qui touche le sol **au tout début du muret**, le corps à cheval sur la ligne du muret, est déplacée par le muret de 1,1 m sur le côté en un pas (`collideBoundaries` la met du côté où elle est notée) et finit 1,02 m dans une voiture de la file qui longe le muret : la place avait été vérifiée « sur le papier », pas là où le muret la met. 2 vols sur environ 1 700 dans la recherche du relecteur | L'atterrissage regarde aussi **la place où le muret mettra la voiture** (`wallShift`, dans `holdLanding`) quand elle atteint le début du muret en l'air ou dans les 0,12 s (`flightHoldTime`) de roulage qui suivent son contact avec le sol ; si une voiture y est, l'atterrissage attend comme au-dessus de n'importe quelle voiture. La voiture franchit alors le nez du muret en l'air, y est déplacée comme avant (le muret retient déjà une voiture en vol de son côté), et se dégage de la voiture de dessous. Test |
+| 30 (moyen) | Une voiture qui touche le sol **au tout début du muret**, le corps à cheval sur la ligne du muret, est déplacée par le muret de 1,1 m sur le côté en un pas (`collideBoundaries` la met du côté où elle est notée) et finit 1,02 m dans une voiture de la file qui longe le muret : la place avait été vérifiée « sur le papier », pas là où le muret la met. 2 vols sur environ 1 700 dans la recherche du relecteur | L'atterrissage regarde aussi **la place où le muret mettra la voiture** (`wallShift`, dans `holdLanding`) quand elle atteint le début du muret en l'air ou dans les 0,12 s (`flightHoldTime`) de roulage qui suivent son contact avec le sol : au début du muret, à l'instant où elle y arrive (corrigé après la relecture : la première version regardait la place décalée là où la voiture touche le sol) ; si une voiture y est, l'atterrissage attend comme au-dessus de n'importe quelle voiture. La voiture franchit alors le nez du muret en l'air, y est déplacée comme avant (le muret retient déjà une voiture en vol de son côté), et se dégage de la voiture de dessous. Test |
 | 31 (faible) | La remise en piste d'une voiture de la voie des stands (dernier recours, constat 24) n'essayait que deux lignes : la sienne et celle de la voie. La moitié côté garages n'était jamais essayée : avec une file sur trois de front, la voiture reculait de 104 à 156 m et finissait souvent sur la piste | **Toute la largeur de la voie** est essayée : sa ligne, la ligne de la voie, puis des lignes à environ un mètre l'une de l'autre du muret aux garages. Test |
-| 32 (faible) | En règles arcade (sans arrêts aux stands), une voiture de l'ordinateur laissée dans la voie des stands frottait le muret pendant 15 s (348 contacts) : le guidage de la voie n'était suivi qu'en règles course | Une voiture **dans la voie des stands** suit la voie quelles que soient les règles (comme une voiture qui a fait son arrêt) ; aller aux stands reste réservé aux règles avec arrêts. Test |
+| 32 (faible) | En règles arcade (sans arrêts aux stands), une voiture de l'ordinateur laissée dans la voie des stands frottait le muret pendant 15 s (348 contacts) : le guidage de la voie n'était suivi qu'en règles course | Une voiture **dans la voie des stands, le long du muret**, suit la voie quelles que soient les règles (comme une voiture qui a fait son arrêt) ; sans arrêts aux stands, une voiture seulement poussée dans l'entrée, avant le muret, retourne sur la piste comme avant (corrigé après la relecture : la première version l'envoyait dans toute la voie) ; aller aux stands reste réservé aux règles avec arrêts. Test |
 
 **Mesures** (sur ce commit, comparées à `a69cde3`) :
 
@@ -1029,11 +1029,30 @@ dépôt) :
   références E1 à E5 et 165 valeurs de conduite identiques ; `npm test` : 133 / 133 (les trois
   nouveaux tests échouent sur `a69cde3`).
 
-**Ce qui reste.** Une voiture qui touche le sol plus loin avant le nez du muret et l'atteint en
-roulant plus de 0,12 s après (une épave qui glisse, constat 29) est toujours déplacée par le
-muret sans que la place soit regardée : c'est la règle des stands, antérieure à ce travail, et
-ce n'est plus un atterrissage. Ces corrections **n'ont pas été relues par un relecteur
-indépendant** au moment où elles sont écrites ; pas essayées au volant.
+**Relecture indépendante** (sous-agent, sans modifier le dépôt) de `4e255f7`, `a69cde3` et de
+ces corrections. Rien de grave ; vérifié juste : les trois nouveaux tests échouent sur
+`a69cde3` pour la raison annoncée ; 90 courses de plus comparées pas à pas (règles turbo,
+arcade et course, autres graines, tous les circuits) : 0 pas différent ; pelotons hostiles
+avec une autre graine identiques à l'octet ; recherche des vols vers les stands sur d'autres
+circuits, les deux côtés des stands (8 circuits à gauche, 10 à droite) et d'autres ordres des
+voitures : 0 voiture posée dans une autre (2 avant) ; pire cas d'une voiture seule à 36 km/h
+confirmé avec quatre autres graines (2,36 s au plus, aucun dernier recours). Deux points
+relevés, repris :
+
+| N° | Constat | Suite |
+|---|---|---|
+| 33 (moyen) | La correction 32 envoyait aussi dans toute la voie des stands, en arcade et turbo, une voiture de l'ordinateur seulement poussée de 30 cm dans l'entrée, 50 m avant le muret : environ 800 m perdus en 15 s, là où elle revenait sur la piste. Jamais vu dans les courses de l'ordinateur seules | Sans arrêts aux stands, le guidage de la voie ne vaut que le long du muret. Même essai : retour sur la piste avant le muret, comme sur `a69cde3` ; le long du muret, 0 à 2 contacts au lieu d'environ 360. Test |
+| 34 (faible) | La place regardée par la correction 30 était la place d'atterrissage décalée, à l'instant de l'atterrissage, pas le début du muret à l'instant où la voiture y arrive : avec un contact au sol 1,5 à 6 m avant le nez, une voiture de la voie juste après le nez n'était pas vue (14 et 18 poussées dans une voiture sur 2 000 vols dirigés, contre 21 et 31 sur `a69cde3`) | La place regardée est le début du muret, à l'instant où la voiture y arrive. Même recherche : 3 et 1 sur 2 000 |
+
+**Ce qui reste.** Dans la recherche dirigée du relecteur, 3 et 1 vols sur 2 000 sont encore
+poussés dans une voiture au nez du muret dans les 0,12 s qui suivent le contact avec le sol
+(l'instant d'arrivée au muret est estimé sans le freinage au sol), et une centaine plus tard
+(une voiture qui roule jusqu'au nez, une épave qui glisse, constat 29) : le muret déplace
+alors une voiture au sol sans regarder la place. C'est la règle des stands, antérieure à ce
+travail, et ce n'est plus un atterrissage. Une voiture de la voie remise en piste côté garages
+peut se trouver à 4 m environ devant une voiture en cours d'arrêt : seules la marge d'une
+longueur et la protection de 2,5 s la séparent (pas vu en essai). Pas essayé au volant ; les
+reprises 33 et 34 n'ont pas été relues à leur tour.
 
 ## 3. Mise en scène
 

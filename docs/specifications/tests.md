@@ -50,7 +50,8 @@ voie des stands, constats 30 à 32, `collisions.md` § 2 quater), comparé à `a
 
 | Suite | Commande | Résultat |
 |---|---|---|
-| Simulation et logique | `npm test` | **133 / 133** : les 130 précédents inchangés ; 3 nouveaux (2 dans `flight-wait.test.mjs`, 1 dans `ai.test.mjs`), qui échouent tous les trois sur `a69cde3` |
+| Simulation et logique | `npm test` | **133 / 133** : les 130 précédents inchangés ; 3 nouveaux (2 dans `flight-wait.test.mjs`, 1 dans `ai.test.mjs`), qui échouent tous les trois sur `a69cde3` ; le test de l'ordinateur vérifie aussi, après la relecture, qu'en arcade une voiture poussée dans l'entrée retourne sur la piste |
+| Relecture indépendante | scripts du relecteur, hors dépôt | rien de grave ; deux points repris (constats 33 et 34). Après reprise : 54 courses à 16 voitures et 18 à 20 voitures (turbo) identiques pas à pas, pelotons hostiles et courses à 20 voitures identiques, 0 voiture posée dans une autre sur 1 248 vols vers les stands |
 | Pelotons hostiles | `node work/scripts/flight-wait-stress.mjs 3000` | **identiques** à `a69cde3` : 4 663 vols, 0 posée dans une autre, 1 remise en piste |
 | Courses à 20 voitures | `node work/scripts/dense-pack-races.mjs` | **identiques** (54 courses, mêmes chiffres) |
 | 21 courses à 16 voitures | `node work/scripts/race-rules-comparison.mjs` | **identiques** |
