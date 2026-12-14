@@ -4,7 +4,8 @@ import { resolve } from 'node:path';
 import { openStandalone, root } from './lib-browser.mjs';
 
 const out = process.argv[2] || 'work/renders/drift-arms/gants-avant-apres.png';
-const { page, logs, close } = await openStandalone({ entry: 'work/dev/glove-sheet.js', width: 2000, height: 1500, body: '<canvas id="c"></canvas>' });
+const entry = process.argv[3] || 'work/dev/glove-sheet.js';
+const { page, logs, close } = await openStandalone({ entry, width: 2000, height: 1500, body: '<canvas id="c"></canvas>' });
 try {
   await page.waitForFunction(() => window.gloveSheet, null, { timeout: 15000 });
   await page.evaluate(() => window.gloveSheet.draw());
