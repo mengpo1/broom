@@ -41,7 +41,7 @@ message les touches de direction n'ont pas d'effet.
 | `3` | Accident violent E3 (262 km/h sur 188) | la voiture passe au-dessus de l'autre, retombe devant elle et sur le côté ; explosion, arrêt ; l'autre voiture longe l'épave sans la toucher ; redémarrage |
 | `4` | Panneau E5 | inchangé : envol sur le panneau, retombée 35 m plus loin, glissade |
 | `6` | Nez contre roue arrière (165 km/h sur 100) | plus d'écart qu'il n'en faut pour un saut, mais les carrosseries se touchent : tamponnage, la voiture reste au sol |
-| `7` | **Cas extrême** : le saut du cas 2, avec une troisième voiture qui fait ce qu'elle peut pour rester sous la vôtre | une voiture bleue roule à côté de vous ; au décollage elle se rabat sous votre voiture et freine avec elle. L'atterrissage attend un peu plus d'une demi-seconde, votre voiture ralentit davantage qu'elle (215 → 93 km/h) et se pose derrière elle, sur une place libre. En vue de derrière (`C`) on voit la voiture dessous |
+| `7` | **Cas extrême** : le saut du cas 2, avec une troisième voiture qui fait ce qu'elle peut pour rester sous la vôtre | une voiture bleue roule à côté de vous ; au décollage elle se rabat sous votre voiture et freine avec elle. L'atterrissage attend une demi-seconde, votre voiture ralentit davantage qu'elle (215 → 96 km/h) et se pose derrière elle, sur une place libre. En vue de derrière (`C`) on voit la voiture dessous |
 | `1` | Roue contre roue côte à côte (E2) | inchangé : frottement, pas de décollage |
 | `5` | Tamponnages (E4) | inchangé |
 
@@ -299,7 +299,10 @@ suites ».
 9. **Le dernier recours de l'attente en vol** (remise en piste après 3,5 s) : seule
    téléportation du jeu en vol. **Arbitré le 13 décembre 2026 : gardé**, et la marge d'une
    voiture seule élargie en portant l'écart de vitesse de 29 à 36 km/h (la limite reste 3,5 s) :
-   2,35 s au pire au lieu de 3,2 s. Deux voitures suffisent toujours à le provoquer.
+   2,56 s au pire au lieu de 3,17 s avec la recherche adverse du relecteur, refaite à 36 km/h
+   (2,35 s au lieu de 2,79 s avec celle du dépôt). Deux voitures peuvent toujours le provoquer
+   en pelotons hostiles ; la recherche à deux voitures du relecteur ne l'atteint plus (0 sur
+   4 000 essais, 9 à 29 km/h).
 10. **Le comportement pendant l'attente** : la voiture en vol ralentit ou garde son élan
     vivement (36 km/h en 0,08 s), peut reculer au-dessus d'une voiture presque arrêtée (elle
     est alors posée à l'arrêt), et reste dessinée au-dessus d'une autre pendant une à trois

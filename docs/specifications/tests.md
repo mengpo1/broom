@@ -8,6 +8,33 @@ l'image, pas la vitesse.
 
 ## 0 bis. Dernière exécution complète — sécurisation de la PR #8
 
+**Build jouable reconstruit le 14 décembre 2026** (`index.html`, 1 118 577 octets, sources de
+`c085a22`). Le fichier `index.html` de la branche n'avait pas été reconstruit depuis `81b5580` :
+il contenait encore l'écart de 29 km/h et aucune des corrections du 13 décembre. Reconstruit
+(`npm run build`), puis, sur ce build et ces sources :
+
+| Suite | Commande | Résultat |
+|---|---|---|
+| Simulation et logique | `npm test` | **133 / 133** |
+| Banc d'essai dans le vrai jeu | `node work/scripts/lab-check.mjs` | 27 / 27 |
+| Braquage après restitution, clavier réel | `node work/scripts/steering-handover-check.mjs` | 51 / 51 (machine au calme) |
+| Navigateur (WebGPU) | `node tests/rendering/smoke.browser.mjs` | 13 / 13 |
+| Modes de jeu de bout en bout | `node work/scripts/flow-check.mjs` | réussi |
+| Pages, pause, caméras, souris | `node work/scripts/pages-check.mjs` | 14 / 14 |
+| Audio | `node work/scripts/audio-check.mjs` | 80 / 80 |
+| Séquences du banc, télémétrie image par image | `node work/scripts/collision-sequences.mjs` | les dix séquences existantes rejouées : **identiques image par image** aux enregistrements du dépôt (3 840 images). HOLDx, HOLD et HOLDslowx (cas extrême) **réenregistrées à 36 km/h** : attente de 0,52 s, 1,10 s en l'air, posée à 96 km/h sur une place libre, derrière la voiture qui s'est mise dessous et 1,0 m en retrait de la voiture heurtée (à 29 km/h : 0,63 s, 1,22 s, 93 km/h, 1,8 m) |
+| Conduite ; mesures de référence E1 à E5 | `driving-report.mjs`, `collision-comparison.mjs` | 165 valeurs identiques à la PR #4 ; E1 à E5 identiques |
+| Une voiture seule contre un vol, recherches des relecteurs refaites à 36 km/h (hors dépôt) | `c2_climb` (28 200 essais), `d_one_car` (20 000), `d2_one_car_reset` (30 000) | aucun dernier recours, aucune voiture posée dans une autre ; au pire **2,56 s** au-delà de la durée prévue (3,17 s à 29 km/h avec la même recherche), 1,29 s d'attente et 2,27 s |
+| Deux voitures adverses contre un vol (script du relecteur) | `q3_two_cars`, 4 000 essais | **0 remise en piste** (9 à 29 km/h), au plus 1,82 s au-delà du plan, aucune voiture posée dans une autre |
+| Pelotons hostiles du relecteur | `fuzz`, 8 000 pelotons, graine 777 | 21 987 vols : aucun trop long, aucun non terminé, aucune valeur non finie, 4 remises en piste dont aucune dans une voiture ; un atterrissage 0,2 cm dans une voiture voisine, le même peloton qu'auparavant (constat 17 ; 2,3 cm à 29 km/h) |
+| Voie des stands (scripts des relecteurs) | vols partis de l'entrée ; voie pleine sur quatre files ; décollages avant le muret | 0 voiture posée dans une autre sur 45 et sur 42 vols retombés dans la voie ; 4 remises en piste dans la voie, sans déplacement latéral ensuite ; 144 paires avec et sans file : aucune modifiée par la file |
+| Déterminisme ; ordre des voitures (scripts des relecteurs) | 300 pelotons rejoués ; 48 scénarios dans les 6 ordres | identiques ; identiques |
+
+Les captures d'écran que ces contrôles régénèrent (`work/renders/lab-*.png`, `pages-*.png`)
+n'ont pas été recommitées. Ce que cette exécution ne dit pas : que le comportement convient.
+
+### Exécutions précédentes
+
 Sur le build final (`index.html`, 1 112 114 octets), après la sécurisation (attente en vol
 bornée, voiture retirée, cas 7 du banc : `collisions.md` § 2 quater) et les suites des
 passes de relecture indépendante (commit `81b5580`). Tout ce qui suit a été exécuté sur ce
@@ -37,11 +64,11 @@ build.
 | Suite | Commande | Résultat |
 |---|---|---|
 | Simulation et logique | `npm test` | **130 / 130**. Les deux tests de la voiture seule (touche de remise en piste ; voiture qui s'arrête net sous un vol rapide) ne produisaient plus d'attente à 36 km/h : leurs recettes ont été tirées de nouveau, ce sont les pires trouvées à 36 km/h |
-| Une voiture seule contre un vol | `node work/scripts/flight-wait-one-car-search.mjs 20000` (nouveau, dans le dépôt) | 2 × 20 000 essais : au plus **2,35 s** au-delà du plan (2,79 s à 29 km/h, même recherche), aucune remise en piste, aucune voiture posée dans une autre, aucun vol non terminé. La recherche `c2_climb` du second relecteur, hors dépôt, n'a pas été refaite |
+| Une voiture seule contre un vol | `node work/scripts/flight-wait-one-car-search.mjs 20000` (nouveau, dans le dépôt) | 2 × 20 000 essais : au plus **2,35 s** au-delà du plan (2,79 s à 29 km/h, même recherche), aucune remise en piste, aucune voiture posée dans une autre, aucun vol non terminé. La recherche `c2_climb` du second relecteur, hors dépôt, a été refaite le 14 décembre : 2,56 s au pire (début de ce chapitre) |
 | Pelotons hostiles | `node work/scripts/flight-wait-stress.mjs` | 1 000 pelotons, 1 571 vols : 0 posée dans une autre, vol le plus long 3,69 s, 0 remise en piste ; 3 000 pelotons : 4 663 vols, 0 posée dans une autre, 0 vol non terminé, 1 remise en piste |
 | Courses à 20 voitures | `node work/scripts/dense-pack-races.mjs` | 54 courses terminées, temps des vainqueurs identiques ; 37 vols, attente la plus longue 1,07 s, aucune remise en piste, aucune voiture posée dans une autre |
 | 21 courses à 16 voitures | `node work/scripts/race-rules-comparison.mjs` | temps des vainqueurs identiques (4 268,55 s) ; seules les deux courses du circuit urbain où un atterrissage attend changent |
-| Navigateur, banc d'essai, séquences | — | **non refaits** pour ce changement de réglage |
+| Navigateur, banc d'essai, séquences | — | non refaits ce jour-là ; **refaits le 14 décembre** sur le build reconstruit (début de ce chapitre) |
 | Comparaison pas à pas avec `dc8b823` (scripts des relecteurs) | deux simulations jumelles, chaque champ de chaque voiture à chaque pas | sur ce build : 400 arrivées, 2 pas diffèrent, tous deux un décollage avec une voiture déjà en vol. Par les relecteurs sur les commits relus : 18 000, 12 500, 3 500 puis 700 arrivées et 128 courses ; tous les pas qui diffèrent ont un vol dont l'atterrissage attend, ou un décollage avec une voiture déjà en vol |
 | Déterminisme à 120 Hz | `npm test` | réussi |
 
@@ -58,7 +85,7 @@ voie des stands, constats 30 à 32, `collisions.md` § 2 quater), comparé à `a
 | Comparaison pas à pas avec `a69cde3` (script du relecteur) | courses de l'ordinateur, chaque champ de chaque voiture à chaque pas | 54 courses à 16 voitures et 36 à 20 : **0 pas différent** |
 | Mesures de référence E1 à E5, conduite | `collision-comparison.mjs`, `driving-report.mjs` | identiques à `a69cde3` |
 | Vols vers une file dans la voie des stands (script du relecteur) | 4 × 430 scénarios | 0 voiture posée dans une autre (1 avant) ; remises en piste depuis la voie : sur place avec deux ou trois files de front |
-| Navigateur, banc d'essai, séquences | — | **non refaits** pour ces corrections |
+| Navigateur, banc d'essai, séquences | — | non refaits ce jour-là ; **refaits le 14 décembre** sur le build reconstruit (début de ce chapitre) |
 
 Ce que cette exécution **ne** dit **pas** : que le comportement convient. L'attente au-dessus
 d'une voiture, le recul, le dernier recours et les vols qui ne retombent pas devant sont à

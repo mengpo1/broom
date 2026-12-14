@@ -28,8 +28,8 @@
     "autoDrive": false
    },
    "leftKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      -1
     ],
@@ -38,20 +38,20 @@
      -1
     ],
     "steerAtTheEnd": -1,
-    "fullLockAfterSeconds": 0.3,
-    "yawDegPerSecondAtTheEnd": -30.6,
-    "headingTurnedDeg": -7.5,
+    "fullLockAfterSeconds": 0.317,
+    "yawDegPerSecondAtTheEnd": -30.8,
+    "headingTurnedDeg": -11,
     "speedKmh": [
      192,
-     208
+     212
     ],
     "states": [
      1
     ]
    },
    "rightKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      1
     ],
@@ -60,12 +60,12 @@
      1
     ],
     "steerAtTheEnd": 1,
-    "fullLockAfterSeconds": 0.258,
-    "yawDegPerSecondAtTheEnd": 19.1,
-    "headingTurnedDeg": 4.1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 18.9,
+    "headingTurnedDeg": 6.5,
     "speedKmh": [
-     212,
-     221
+     219,
+     223
     ],
     "states": [
      1
@@ -105,8 +105,8 @@
     "autoDrive": false
    },
    "leftKey": {
-    "steps": 60,
-    "seconds": 0.5,
+    "steps": 72,
+    "seconds": 0.6,
     "keyboardRequests": [
      -1
     ],
@@ -116,19 +116,19 @@
     ],
     "steerAtTheEnd": -1,
     "fullLockAfterSeconds": 0.225,
-    "yawDegPerSecondAtTheEnd": -52.6,
-    "headingTurnedDeg": -20.6,
+    "yawDegPerSecondAtTheEnd": -47.7,
+    "headingTurnedDeg": -24.2,
     "speedKmh": [
-     58,
-     84
+     63,
+     94
     ],
     "states": [
      1
     ]
    },
    "rightKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 72,
+    "seconds": 0.6,
     "keyboardRequests": [
      1
     ],
@@ -138,11 +138,11 @@
     ],
     "steerAtTheEnd": 1,
     "fullLockAfterSeconds": 0.258,
-    "yawDegPerSecondAtTheEnd": 42.7,
-    "headingTurnedDeg": 8.1,
+    "yawDegPerSecondAtTheEnd": 24.8,
+    "headingTurnedDeg": 12,
     "speedKmh": [
-     90,
-     107
+     96,
+     119
     ],
     "states": [
      1
@@ -193,19 +193,19 @@
     ],
     "steerAtTheEnd": -1,
     "fullLockAfterSeconds": 0.225,
-    "yawDegPerSecondAtTheEnd": -49.5,
-    "headingTurnedDeg": -19.2,
+    "yawDegPerSecondAtTheEnd": -47.2,
+    "headingTurnedDeg": -18.1,
     "speedKmh": [
-     64,
-     91
+     70,
+     94
     ],
     "states": [
      1
     ]
    },
    "rightKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      1
     ],
@@ -215,18 +215,18 @@
     ],
     "steerAtTheEnd": 1,
     "fullLockAfterSeconds": 0.258,
-    "yawDegPerSecondAtTheEnd": 40.9,
-    "headingTurnedDeg": 7.8,
+    "yawDegPerSecondAtTheEnd": 38.8,
+    "headingTurnedDeg": 11.4,
     "speedKmh": [
-     94,
-     114
+     97,
+     125
     ],
     "states": [
      1
     ]
    },
    "bothKeys": {
-    "steps": 12,
+    "steps": 24,
     "requestSeenByTheCar": [
      0
     ]
@@ -259,8 +259,8 @@
     "autoDrive": false
    },
    "leftKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      -1
     ],
@@ -270,19 +270,19 @@
     ],
     "steerAtTheEnd": -1,
     "fullLockAfterSeconds": 0.225,
-    "yawDegPerSecondAtTheEnd": -54.4,
-    "headingTurnedDeg": -15,
+    "yawDegPerSecondAtTheEnd": -49.2,
+    "headingTurnedDeg": -19.1,
     "speedKmh": [
-     59,
-     80
+     65,
+     91
     ],
     "states": [
      1
     ]
    },
    "rightKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      1
     ],
@@ -291,19 +291,19 @@
      1
     ],
     "steerAtTheEnd": 1,
-    "fullLockAfterSeconds": 0.258,
-    "yawDegPerSecondAtTheEnd": 44,
-    "headingTurnedDeg": 8.3,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 25.2,
+    "headingTurnedDeg": 11.7,
     "speedKmh": [
-     86,
-     103
+     98,
+     117
     ],
     "states": [
      1
     ]
    },
    "bothKeys": {
-    "steps": 12,
+    "steps": 24,
     "requestSeenByTheCar": [
      0
     ]
@@ -322,9 +322,9 @@
     ]
    },
    "handOver": {
-    "afterSeconds": 2.84,
+    "afterSeconds": 2.73,
     "state": 1,
-    "speedKmh": 93
+    "speedKmh": 96
    },
    "handsOff": {
     "steps": 12,
@@ -336,8 +336,8 @@
     "autoDrive": false
    },
    "leftKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      -1
     ],
@@ -346,20 +346,20 @@
      -1
     ],
     "steerAtTheEnd": -1,
-    "fullLockAfterSeconds": 0.333,
-    "yawDegPerSecondAtTheEnd": -38.4,
-    "headingTurnedDeg": -10.5,
+    "fullLockAfterSeconds": 0.325,
+    "yawDegPerSecondAtTheEnd": -38.2,
+    "headingTurnedDeg": -14.3,
     "speedKmh": [
-     103,
-     126
+     100,
+     129
     ],
     "states": [
      1
     ]
    },
    "rightKey": {
-    "steps": 60,
-    "seconds": 0.5,
+    "steps": 48,
+    "seconds": 0.4,
     "keyboardRequests": [
      1
     ],
@@ -368,12 +368,12 @@
      1
     ],
     "steerAtTheEnd": 1,
-    "fullLockAfterSeconds": 0.258,
-    "yawDegPerSecondAtTheEnd": 22.2,
-    "headingTurnedDeg": 8.2,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 21.6,
+    "headingTurnedDeg": 5.5,
     "speedKmh": [
-     133,
-     149
+     136,
+     147
     ],
     "states": [
      1
@@ -413,8 +413,8 @@
     "autoDrive": false
    },
    "leftKey": {
-    "steps": 60,
-    "seconds": 0.5,
+    "steps": 72,
+    "seconds": 0.6,
     "keyboardRequests": [
      -1
     ],
@@ -424,19 +424,19 @@
     ],
     "steerAtTheEnd": -1,
     "fullLockAfterSeconds": 0.225,
-    "yawDegPerSecondAtTheEnd": -48.5,
-    "headingTurnedDeg": -18.8,
+    "yawDegPerSecondAtTheEnd": -44.3,
+    "headingTurnedDeg": -21.6,
     "speedKmh": [
-     66,
-     93
+     78,
+     104
     ],
     "states": [
      1
     ]
    },
    "rightKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 72,
+    "seconds": 0.6,
     "keyboardRequests": [
      1
     ],
@@ -446,18 +446,18 @@
     ],
     "steerAtTheEnd": 1,
     "fullLockAfterSeconds": 0.258,
-    "yawDegPerSecondAtTheEnd": 26.8,
-    "headingTurnedDeg": 6.3,
+    "yawDegPerSecondAtTheEnd": 23.6,
+    "headingTurnedDeg": 8.9,
     "speedKmh": [
-     94,
-     111
+     111,
+     128
     ],
     "states": [
      1
     ]
    },
    "bothKeys": {
-    "steps": 24,
+    "steps": 12,
     "requestSeenByTheCar": [
      0
     ]
@@ -465,11 +465,11 @@
   },
   "board": {
    "beforeTheHandOver": {
-    "stepsWithTheLeftKeyHeld": 24,
+    "stepsWithTheLeftKeyHeld": 26,
     "keyboardRequests": [
      -1
     ],
-    "stepsFedByTheBench": 24,
+    "stepsFedByTheBench": 26,
     "requestSeenByTheCar": [
      -0.5,
      -0.5
@@ -481,7 +481,7 @@
     "speedKmh": 0
    },
    "handsOff": {
-    "steps": 12,
+    "steps": 24,
     "stepsFedByTheBench": 0,
     "requests": [
      "0/0"
@@ -490,8 +490,8 @@
     "autoDrive": false
    },
    "leftKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      -1
     ],
@@ -501,19 +501,19 @@
     ],
     "steerAtTheEnd": -1,
     "fullLockAfterSeconds": 0.225,
-    "yawDegPerSecondAtTheEnd": -63.5,
-    "headingTurnedDeg": -15.3,
+    "yawDegPerSecondAtTheEnd": -59.1,
+    "headingTurnedDeg": -21.4,
     "speedKmh": [
-     30,
-     39
+     32,
+     43
     ],
     "states": [
      1
     ]
    },
    "rightKey": {
-    "steps": 48,
-    "seconds": 0.4,
+    "steps": 60,
+    "seconds": 0.5,
     "keyboardRequests": [
      1
     ],
@@ -522,12 +522,12 @@
      1
     ],
     "steerAtTheEnd": 1,
-    "fullLockAfterSeconds": 0.258,
-    "yawDegPerSecondAtTheEnd": 72.9,
-    "headingTurnedDeg": 11.2,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 59.1,
+    "headingTurnedDeg": 23.2,
     "speedKmh": [
-     41,
-     53
+     48,
+     74
     ],
     "states": [
      1
@@ -554,11 +554,11 @@
    ],
    "steerAtTheEnd": -1,
    "fullLockAfterSeconds": 0.225,
-   "yawDegPerSecondAtTheEnd": -50,
-   "headingTurnedDeg": -13.7,
+   "yawDegPerSecondAtTheEnd": -43.4,
+   "headingTurnedDeg": -11.6,
    "speedKmh": [
-    67,
-    88
+    90,
+    106
    ],
    "states": [
     1
@@ -575,12 +575,12 @@
     1
    ],
    "steerAtTheEnd": 1,
-   "fullLockAfterSeconds": 0.258,
-   "yawDegPerSecondAtTheEnd": 41.4,
-   "headingTurnedDeg": 7.9,
+   "fullLockAfterSeconds": 0.225,
+   "yawDegPerSecondAtTheEnd": 36.3,
+   "headingTurnedDeg": 9.2,
    "speedKmh": [
-    94,
-    111
+    118,
+    136
    ],
    "states": [
     1
