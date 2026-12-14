@@ -10,13 +10,16 @@
 //   angle-NN-couleurs-fixes.png       the car seen from angle NN (00 rear ... 24 front), fixed colours
 //   angle-NN-masque-livree.png        its livery mask (red, green, blue channels receive the team's three colours)
 //   panorama-plan-N.png               the horizon panorama N (0 far ... 2 near), in a folder named after the theme
+//   cockpit.full.P.png (+ .json)      a whole cockpit illustration for player P (both sides, steering wheel and hands
+//                                     painted in it), drawn instead of every cockpit drawing; its .json file places the
+//                                     rear views and the rev needle on it (see cockpit-layer.js)
 // Folders only sort the images, except a folder named after a circuit theme (alpine, coast...): an image inside it is
 // used on that theme only, and wins over an image of the same name outside any theme folder (used on every theme).
 
 /** Largest resolution kept for an atlas drawing, as a multiple of the size the game draws it at. */
 export const ARTWORK_MAX_SCALE = 2;
 
-const NAME = /^(.*)\.(png|jpe?g|webp)$/i;
+const NAME = /^(.*)\.(png|jpe?g|webp|json)$/i;
 const CAR_LAYER = /^angle-(\d+)-(couleurs-fixes|masque-livree)$/;
 const BACKDROP_LAYER = /^panorama-plan-(\d+)$/;
 
@@ -49,19 +52,25 @@ export class Artwork {
 
   /** Decode the embedded images (asynchronous). Undecodable files are reported and skipped. */
   static async load(files, themeIds) {
-    const entries = [];
+    const entries = [], settings = new Map();
     for (const [path, url] of Object.entries(files)) {
       const parsed = parseArtworkPath(path);
       if (!parsed) continue;
       try {
+        if (/\.json$/i.test(path)) { settings.set(parsed.name, await (await fetch(url)).json()); continue; }
         const blob = await (await fetch(url)).blob();
         entries.push({ ...parsed, image: await createImageBitmap(blob) });
       } catch (error) {
         console.warn(`[dessins] ${path} : image illisible (${error.message})`);
       }
     }
-    return new Artwork(entries, themeIds);
+    const artwork = new Artwork(entries, themeIds);
+    artwork.settings = settings;
+    return artwork;
   }
+
+  /** The settings (.json file) given with image `name`, or null. */
+  setting(name) { return (this.settings && this.settings.get(name)) || null; }
 
   get size() { return this.byName.size; }
 

@@ -366,6 +366,19 @@ export function defineCockpitArt(art, players) {
     layout.glove.push(`cockpit.glove.${p}`); layout.sleeve.push(`cockpit.sleeve.${p}`);
   });
 
+  // a whole cockpit illustration (dessins/cockpit.full.P.png), when one is built in: drawn instead of all the above,
+  // at its own proportions; its .json file says where its rear-view glasses and its rev counter are
+  layout.full = []; layout.fullSettings = [];
+  players.forEach((player, p) => {
+    const id = `cockpit.full.${p}`;
+    const image = art.artwork && art.artwork.byName.has(id) ? art.artwork.find(id) : null;
+    if (!image) return;
+    const fit = Math.min(1, 2040 / image.width, 2040 / image.height);
+    art.defineStatic(id, Math.round(image.width * fit), Math.round(image.height * fit), () => {});
+    layout.full[p] = id;
+    layout.fullSettings[p] = art.artwork.setting(id) || art.artwork.setting('cockpit.full') || {};
+  });
+
   // front-left wheel: steering frames x rolling variants, all sharing one crop so frames register
   const steerOf = (k) => ((k - (STEER_FRAMES - 1) / 2) / ((STEER_FRAMES - 1) / 2)) * MAX_DRAWN_STEER;
   const union = { minX: 1e9, minY: 1e9, maxX: -1e9, maxY: -1e9 };

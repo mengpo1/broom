@@ -67,7 +67,7 @@ export function standalonePage(entry, bodyHtml = '<canvas id="c"></canvas>') {
   return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#888}</style></head><body>${bodyHtml}<script>\n${bundle}</script></body></html>`;
 }
 
-const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp', '.json': 'application/json' };   // (.json: settings of an image, see artwork.js)
 
 /**
  * Hand-drawn images of the dessins/ folder (see src/art/artwork.js), as a script line that hands them to the game,

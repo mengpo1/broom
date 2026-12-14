@@ -5,7 +5,7 @@
 import { VIEW_CONFIG } from '../../core/config.js';
 import { clamp, mod } from '../../core/math.js';
 import { CAMERA } from './race-view.js';
-import { COCKPIT_REF_FOCAL, STEER_FRAMES, MAX_DRAWN_STEER, DIAL, STEERING, MIRROR, GLOVE_CANVAS, SLEEVE } from '../../art/cockpits/cockpit-art.js';
+import { COCKPIT_REF_FOCAL, COCKPIT_REF_WIDTH, STEER_FRAMES, MAX_DRAWN_STEER, DIAL, STEERING, MIRROR, GLOVE_CANVAS, SLEEVE } from '../../art/cockpits/cockpit-art.js';
 import { armPose, drawnWheelTurn } from './driver-arms.js';
 import { CAR_DIMENSIONS, TREAD_MARKS, TREAD_PHASES, STREAK_PHASES, FAST_PHASES } from '../../art/vehicles/car-model.js';
 import { BASE_CAR_SPEC } from '../../vehicles/car-spec.js';
@@ -159,6 +159,8 @@ export class CockpitLayer {
     this.needleAngle = [0, 0];
     this.streakTurn = [0, 0]; this.lastOdometer = [NaN, NaN];
     this.wheelAngle = [0, 0];
+    this.full = (layout.full || []).map((id) => (id ? art.sprite(id) : null));
+    this.fullSettings = layout.fullSettings || [];
   }
 
   /** True when the dash dial is visible in this view (otherwise the HUD shows a rev bar). */
@@ -177,10 +179,11 @@ export class CockpitLayer {
    * Rear view in one mirror (side -1 = left, +1 = right), drawn behind the mirror housing: sky,
    * distant relief, verge, the road running away behind the car and the cars that follow.
    */
-  mirror(app, view, car, side, ox, oy, k, am) {
+  mirror(app, view, car, side, ox, oy, k, am, glass = null) {
     const quads = app.quads, race = app.race, track = race.track, colors = app.scene.mirror;
-    const cxm = ox - side * MIRROR.x * k, cym = oy + MIRROR.y * k;
-    const gw = (MIRROR.w / 2 - MIRROR.glassInset) * k, gh = (MIRROR.h / 2 - MIRROR.glassInset) * k;
+    // (glass: the glass of a whole cockpit illustration, { x, y, w, h } in cockpit units, instead of the car's mirror)
+    const cxm = glass ? ox + glass.x * k : ox - side * MIRROR.x * k, cym = oy + (glass ? glass.y : MIRROR.y) * k;
+    const gw = (glass ? glass.w / 2 : MIRROR.w / 2 - MIRROR.glassInset) * k, gh = (glass ? glass.h / 2 : MIRROR.h / 2 - MIRROR.glassInset) * k;
     const x0 = cxm - gw, x1 = cxm + gw, y0 = cym - gh, y1 = cym + gh;
     const yh = y0 + gh * 0.8;                                  // horizon in the glass
     const f = MIRROR_FOCAL * k;
@@ -246,6 +249,7 @@ export class CockpitLayer {
     const k = place(view).k;
     const ox = r.w * 0.5 + view.shakeX, oy = placement.oy + view.shakeY + Math.max(0, view.dive) * 6 * k;
     const am = app.scene.ambient;
+    if (this.full[p]) { this.buildFull(app, view, car, this.full[p], this.fullSettings[p], ox, oy, k, am); return; }
     this.half(quads, this.far[p], ox, oy, k, am);
 
     // front wheels: steering frame and rolling variant
@@ -305,6 +309,32 @@ export class CockpitLayer {
       cx + (-s * co - yb * si), cy + (-s * si + yb * co) * q, 1, cx + (s * co - yb * si), cy + (s * si + yb * co) * q, 1,
       sp.u0, sp.v0, sp.u1, sp.v1, sp.layer, QUAD_MODE.SPRITE, am[0], am[1], am[2], 1, 0);
     if (!loose) this.drawArms(quads, p, angle, cx, cy, k, q, am);
+  }
+
+  /**
+   * A whole cockpit illustration (both sides, wheel and hands painted in it), its bottom edge at `bottom` and as wide as
+   * the cockpit drawing (cockpit units). Settings, in cockpit units (x from the middle, y below the horizon):
+   *   { bottom: 900, mirrors: [{ x, y, w, h }...] glasses where the rear view shows (left x < 0; transparent in the image),
+   *     dial: { x, y, r } rev counter painted in the image, needle drawn by the game; gear: { x, y, size } gear digit }
+   */
+  buildFull(app, view, car, sprite, set, ox, oy, k, am) {
+    const quads = app.quads;
+    for (const glass of set.mirrors || []) this.mirror(app, view, car, glass.x < 0 ? -1 : 1, ox, oy, k, am, glass);
+    const w = COCKPIT_REF_WIDTH * k, h = (w * sprite.h) / sprite.w;
+    quads.sprite(sprite, ox - w / 2, oy + (set.bottom ?? 900) * k - h, w, h, am[0], am[1], am[2], 1, 0, false);
+    if (set.dial) {
+      const dx = ox + set.dial.x * k, dy = oy + set.dial.y * k, r = (set.dial.r ?? DIAL.r) / DIAL.r;
+      const rpm = clamp(car.rpm, 0, DIAL.maxRpm), vi = view.index;
+      const target = DIAL.minAngle + ((DIAL.maxAngle - DIAL.minAngle) * rpm) / DIAL.maxRpm;
+      this.needleAngle[vi] += (target - this.needleAngle[vi]) * 0.45;
+      const flutter = car.limiter ? Math.sin(view.time * 90) * 0.05 : 0;
+      quads.rotated(this.needle, dx, dy, this.needle.w * k * r, this.needle.h * k * r, this.needleAngle[vi] + flutter, 0.5, 1 - 11 / this.needle.h, 1, 1, 1, 1);
+    }
+    if (set.gear) {
+      const buf = this.text.scratch.clear();
+      if (car.reverse) buf.char(82); else buf.int(car.gear);
+      this.text.drawBuffer(quads, 'b', buf, ox + set.gear.x * k, oy + set.gear.y * k, (set.gear.size ?? 30) * k, 1, 0.82, 0.2, 1, 0.5);
+    }
   }
 
   /**
