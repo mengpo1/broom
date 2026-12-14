@@ -21,6 +21,9 @@ export class AtlasBuilder {
     this.pending = [];
     this.sprites = new Map();
     this.canvases = [];
+    // optional hook: (id, width, height) => { paint, scale } to draw something else in place of a drawing (hand-drawn
+    // artwork, art/artwork.js); `scale` > 1 keeps it at a higher resolution than the drawing's size
+    this.replace = null;
   }
 
   /**
@@ -32,14 +35,34 @@ export class AtlasBuilder {
     if (width + 2 * this.padding > this.layerSize || height + 2 * this.padding > this.layerSize) {
       throw new Error(`Sprite ${id} (${width}x${height}) does not fit an atlas layer`);
     }
-    this.pending.push({ id, width, height, paint, meta });
+    const item = { id, width, height, paint, meta, scale: 1 };
+    const swap = this.replace && this.replace(id, width, height, this.layerSize - 2 * this.padding);
+    if (swap) { item.paint = swap.paint; item.scale = swap.scale || 1; item.replaced = true; }
+    this.pending.push(item);
   }
 
   /** Pack and paint everything registered since the last build. Returns the layer canvases. */
   build() {
-    const size = this.layerSize, pad = this.padding;
-    const items = this.pending.slice().sort((a, b) => b.height - a.height || b.width - a.width);
+    const pending = this.pending.slice();
     this.pending.length = 0;
+    try {
+      return this.pack(pending, true);
+    } catch (error) {
+      // too many high-resolution replacements for the layers: keep every drawing at its own size
+      if (!/^Atlas overflow/.test(error.message) || !pending.some((item) => item.scale > 1)) throw error;
+      console.warn('[dessins] atlas plein : images ramenées à la taille du jeu');
+      return this.pack(pending, false);
+    }
+  }
+
+  pack(pending, scaled) {
+    const size = this.layerSize, pad = this.padding;
+    for (const item of pending) {
+      const k = scaled ? item.scale : 1;
+      item.pw = k === 1 ? item.width : Math.min(size - 2 * pad, Math.round(item.width * k));
+      item.ph = k === 1 ? item.height : Math.min(size - 2 * pad, Math.round(item.height * k));
+    }
+    const items = pending.slice().sort((a, b) => b.ph - a.ph || b.pw - a.pw);
     this.canvases = [];
     this.sprites.clear();
     const shelves = [];   // { layer, y, height, x }
@@ -55,7 +78,7 @@ export class AtlasBuilder {
     };
     openLayer();
     for (const item of items) {
-      const w = item.width + 2 * pad, h = item.height + 2 * pad;
+      const w = item.pw + 2 * pad, h = item.ph + 2 * pad;
       let shelf = null;
       for (const sh of shelves) {
         if (sh.height >= h && sh.height <= h * 1.35 && sh.x + w <= size) { shelf = sh; break; }
@@ -70,20 +93,23 @@ export class AtlasBuilder {
       shelf.x += w;
       const ctx = contexts[shelf.layer];
       ctx.save();
-      ctx.beginPath(); ctx.rect(x, y, item.width, item.height); ctx.clip();
+      const pw = item.pw, ph = item.ph;
+      ctx.beginPath(); ctx.rect(x, y, pw, ph); ctx.clip();
       ctx.translate(x, y);
-      item.paint(ctx, item.width, item.height);
+      item.paint(ctx, pw, ph);
       ctx.restore();
       if (item.meta && item.meta.wrapX) {
         // tiles repeated along the road: bleed each side edge into the opposite padding
         const canvas = this.canvases[shelf.layer];
-        ctx.drawImage(canvas, x + item.width - pad, y, pad, item.height, x - pad, y, pad, item.height);
-        ctx.drawImage(canvas, x, y, pad, item.height, x + item.width, y, pad, item.height);
+        ctx.drawImage(canvas, x + pw - pad, y, pad, ph, x - pad, y, pad, ph);
+        ctx.drawImage(canvas, x, y, pad, ph, x + pw, y, pad, ph);
       }
+      // w, h: the drawing's size, which the game reasons with; u, v: where it lies in the layer (pw x ph texels)
       const sprite = {
         id: item.id, layer: this.firstLayer + shelf.layer, x, y, w: item.width, h: item.height,
-        u0: x / size, v0: y / size, u1: (x + item.width) / size, v1: (y + item.height) / size,
+        u0: x / size, v0: y / size, u1: (x + pw) / size, v1: (y + ph) / size,
       };
+      if (item.replaced) Object.assign(sprite, { artwork: true, pw, ph });
       if (item.meta) Object.assign(sprite, item.meta);
       this.sprites.set(item.id, sprite);
     }

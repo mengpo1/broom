@@ -2424,6 +2424,9 @@ class AtlasBuilder {
     this.pending = [];
     this.sprites = new Map();
     this.canvases = [];
+    // optional hook: (id, width, height) => { paint, scale } to draw something else in place of a drawing (hand-drawn
+    // artwork, art/artwork.js); `scale` > 1 keeps it at a higher resolution than the drawing's size
+    this.replace = null;
   }
 
   /**
@@ -2435,14 +2438,34 @@ class AtlasBuilder {
     if (width + 2 * this.padding > this.layerSize || height + 2 * this.padding > this.layerSize) {
       throw new Error(`Sprite ${id} (${width}x${height}) does not fit an atlas layer`);
     }
-    this.pending.push({ id, width, height, paint, meta });
+    const item = { id, width, height, paint, meta, scale: 1 };
+    const swap = this.replace && this.replace(id, width, height, this.layerSize - 2 * this.padding);
+    if (swap) { item.paint = swap.paint; item.scale = swap.scale || 1; item.replaced = true; }
+    this.pending.push(item);
   }
 
   /** Pack and paint everything registered since the last build. Returns the layer canvases. */
   build() {
-    const size = this.layerSize, pad = this.padding;
-    const items = this.pending.slice().sort((a, b) => b.height - a.height || b.width - a.width);
+    const pending = this.pending.slice();
     this.pending.length = 0;
+    try {
+      return this.pack(pending, true);
+    } catch (error) {
+      // too many high-resolution replacements for the layers: keep every drawing at its own size
+      if (!/^Atlas overflow/.test(error.message) || !pending.some((item) => item.scale > 1)) throw error;
+      console.warn('[dessins] atlas plein : images ramenées à la taille du jeu');
+      return this.pack(pending, false);
+    }
+  }
+
+  pack(pending, scaled) {
+    const size = this.layerSize, pad = this.padding;
+    for (const item of pending) {
+      const k = scaled ? item.scale : 1;
+      item.pw = k === 1 ? item.width : Math.min(size - 2 * pad, Math.round(item.width * k));
+      item.ph = k === 1 ? item.height : Math.min(size - 2 * pad, Math.round(item.height * k));
+    }
+    const items = pending.slice().sort((a, b) => b.ph - a.ph || b.pw - a.pw);
     this.canvases = [];
     this.sprites.clear();
     const shelves = [];   // { layer, y, height, x }
@@ -2458,7 +2481,7 @@ class AtlasBuilder {
     };
     openLayer();
     for (const item of items) {
-      const w = item.width + 2 * pad, h = item.height + 2 * pad;
+      const w = item.pw + 2 * pad, h = item.ph + 2 * pad;
       let shelf = null;
       for (const sh of shelves) {
         if (sh.height >= h && sh.height <= h * 1.35 && sh.x + w <= size) { shelf = sh; break; }
@@ -2473,20 +2496,23 @@ class AtlasBuilder {
       shelf.x += w;
       const ctx = contexts[shelf.layer];
       ctx.save();
-      ctx.beginPath(); ctx.rect(x, y, item.width, item.height); ctx.clip();
+      const pw = item.pw, ph = item.ph;
+      ctx.beginPath(); ctx.rect(x, y, pw, ph); ctx.clip();
       ctx.translate(x, y);
-      item.paint(ctx, item.width, item.height);
+      item.paint(ctx, pw, ph);
       ctx.restore();
       if (item.meta && item.meta.wrapX) {
         // tiles repeated along the road: bleed each side edge into the opposite padding
         const canvas = this.canvases[shelf.layer];
-        ctx.drawImage(canvas, x + item.width - pad, y, pad, item.height, x - pad, y, pad, item.height);
-        ctx.drawImage(canvas, x, y, pad, item.height, x + item.width, y, pad, item.height);
+        ctx.drawImage(canvas, x + pw - pad, y, pad, ph, x - pad, y, pad, ph);
+        ctx.drawImage(canvas, x, y, pad, ph, x + pw, y, pad, ph);
       }
+      // w, h: the drawing's size, which the game reasons with; u, v: where it lies in the layer (pw x ph texels)
       const sprite = {
         id: item.id, layer: this.firstLayer + shelf.layer, x, y, w: item.width, h: item.height,
-        u0: x / size, v0: y / size, u1: (x + item.width) / size, v1: (y + item.height) / size,
+        u0: x / size, v0: y / size, u1: (x + pw) / size, v1: (y + ph) / size,
       };
+      if (item.replaced) Object.assign(sprite, { artwork: true, pw, ph });
       if (item.meta) Object.assign(sprite, item.meta);
       this.sprites.set(item.id, sprite);
     }
@@ -6154,6 +6180,9 @@ const OVERRIDES = {
 
 const cache = new Map();
 
+/** Circuit themes that have their own palette (also the folder names of theme-specific artwork, art/artwork.js). */
+const THEME_IDS = Object.keys(OVERRIDES);
+
 /** Palette (hex strings) for a circuit theme id. */
 function getPalette(themeId) {
   let p = cache.get(themeId);
@@ -6192,7 +6221,7 @@ function shaderColors(palette) {
   return out;
 }
 
-__modules["src/art/palettes/palettes.js"] = { BASE_PALETTE, getPalette, hexToRgb, rgbToHex, mixHex, shadeHex, lightHex, shaderColors };
+__modules["src/art/palettes/palettes.js"] = { BASE_PALETTE, THEME_IDS, getPalette, hexToRgb, rgbToHex, mixHex, shadeHex, lightHex, shaderColors };
 })();
 // ---- src/art/environments/vegetation.js
 (function () {
@@ -12603,6 +12632,117 @@ function paintBackdropLayer(index, ctx, w, h, P, kind, rnd, theme) {
 
 __modules["src/art/environments/backdrops.js"] = { backdropHorizon, paintBackdropLayer };
 })();
+// ---- src/art/artwork.js
+(function () {
+// Hand-drawn artwork: images that replace, one by one, the drawings the game paints by code.
+//
+// The build (work/scripts/build.mjs) embeds every PNG, JPEG or WebP found under the `dessins/` folder of the repository
+// into index.html, as `globalThis.__VIRAGE_ARTWORK__ = { 'folder/sub/name.png': 'data:image/png;base64,...' }`.
+// Nothing is embedded when the folder holds no image, and the game then draws exactly as before.
+//
+// An image is recognised by its file name, the same names as the exported elements (elements-graphiques/brut/):
+//   <sprite id>.png                   replaces that drawing (cockpit.near.0, cockpit.glove.0, fx.puff.1, tree.pine.0...)
+//                                     the image is fitted to the drawing's frame: draw it with the same proportions
+//   angle-NN-couleurs-fixes.png       the car seen from angle NN (00 rear ... 24 front), fixed colours
+//   angle-NN-masque-livree.png        its livery mask (red, green, blue channels receive the team's three colours)
+//   panorama-plan-N.png               the horizon panorama N (0 far ... 2 near), in a folder named after the theme
+// Folders only sort the images, except a folder named after a circuit theme (alpine, coast...): an image inside it is
+// used on that theme only, and wins over an image of the same name outside any theme folder (used on every theme).
+
+/** Largest resolution kept for an atlas drawing, as a multiple of the size the game draws it at. */
+const ARTWORK_MAX_SCALE = 2;
+
+const NAME = /^(.*)\.(png|jpe?g|webp)$/i;
+const CAR_LAYER = /^angle-(\d+)-(couleurs-fixes|masque-livree)$/;
+const BACKDROP_LAYER = /^panorama-plan-(\d+)$/;
+
+/** The images embedded by the build, or null when there are none (the default game). */
+function embeddedArtwork() {
+  const files = globalThis.__VIRAGE_ARTWORK__;
+  return files && Object.keys(files).length ? files : null;
+}
+
+/** Parse a path of the dessins/ folder: { folders, name } (name without extension), or null if not an image. */
+function parseArtworkPath(path) {
+  const parts = path.split('/').filter(Boolean);
+  const match = NAME.exec(parts.pop() || '');
+  return match ? { folders: parts, name: match[1] } : null;
+}
+
+/** Decoded artwork, looked up by drawing id and theme. */
+class Artwork {
+  /** @param entries [{ folders, name, image }] (image: ImageBitmap or anything drawImage accepts, with width/height) */
+  constructor(entries, themeIds) {
+    this.themes = new Set(themeIds);
+    this.byName = new Map();
+    for (const e of entries) {
+      const theme = e.folders.find((f) => this.themes.has(f)) || null;
+      if (!this.byName.has(e.name)) this.byName.set(e.name, new Map());
+      this.byName.get(e.name).set(theme, e.image);    // a later file of the same name and theme wins
+    }
+    this.used = new Set();
+  }
+
+  /** Decode the embedded images (asynchronous). Undecodable files are reported and skipped. */
+  static async load(files, themeIds) {
+    const entries = [];
+    for (const [path, url] of Object.entries(files)) {
+      const parsed = parseArtworkPath(path);
+      if (!parsed) continue;
+      try {
+        const blob = await (await fetch(url)).blob();
+        entries.push({ ...parsed, image: await createImageBitmap(blob) });
+      } catch (error) {
+        console.warn(`[dessins] ${path} : image illisible (${error.message})`);
+      }
+    }
+    return new Artwork(entries, themeIds);
+  }
+
+  get size() { return this.byName.size; }
+
+  /** The image replacing `name` on `theme` (null: every theme), or null. */
+  find(name, theme = null) {
+    const forName = this.byName.get(name);
+    if (!forName) return null;
+    const image = (theme && forName.get(theme)) || forName.get(null) || null;
+    if (image) this.used.add(name);
+    return image;
+  }
+
+  /** Car layer `angle` (0..24): { fixed, mask }, each an image or null. */
+  car(angle) {
+    const nn = String(angle).padStart(2, '0');
+    return { fixed: this.find(`angle-${nn}-couleurs-fixes`), mask: this.find(`angle-${nn}-masque-livree`) };
+  }
+
+  backdrop(layer, theme) { return this.find(`panorama-plan-${layer}`, theme); }
+
+  /** Names of the images that matched nothing the game draws (spelling mistakes...). */
+  unused() {
+    return [...this.byName.keys()].filter((name) => !this.used.has(name) && !CAR_LAYER.test(name) && !BACKDROP_LAYER.test(name));
+  }
+}
+
+/**
+ * Wrap a drawing: the image fitted to the frame instead of the painting. `scale` is the resolution kept in the atlas,
+ * relative to the drawing's size (1 to ARTWORK_MAX_SCALE): the image's own resolution, capped.
+ */
+function artworkScale(image, width, height, maxEdge) {
+  const s = Math.min(image.width / width, image.height / height, ARTWORK_MAX_SCALE, maxEdge / width, maxEdge / height);
+  return Math.max(1, s);
+}
+
+function paintImage(image) {
+  return (ctx, w, h) => {
+    ctx.imageSmoothingEnabled = true;
+    ctx.imageSmoothingQuality = 'high';
+    ctx.drawImage(image, 0, 0, w, h);
+  };
+}
+
+__modules["src/art/artwork.js"] = { ARTWORK_MAX_SCALE, embeddedArtwork, parseArtworkPath, Artwork, artworkScale, paintImage };
+})();
 // ---- src/art/art-library.js
 (function () {
 // Art library: turns logical ids into drawn sprites. It owns the in-memory atlases (static
@@ -12622,6 +12762,8 @@ const { drawCarFitted } = __modules["src/art/vehicles/car-illustrator.js"];
 const { expandScenerySpecs } = __modules["src/art/environments/scenery-specs.js"];
 const { sceneryPainter } = __modules["src/art/environments/scenery-painters.js"];
 const { paintBackdropLayer } = __modules["src/art/environments/backdrops.js"];
+const { Artwork, embeddedArtwork, artworkScale, paintImage } = __modules["src/art/artwork.js"];
+const { THEME_IDS } = __modules["src/art/palettes/palettes.js"];
 
 const CAR_ANGLES = 25;                 // views from 0 (rear) to 180 degrees (front) every 7.5 degrees; the other side is mirrored
 /** Silhouette pen width of the cars in the race, in metres at the car: the same weight as the cockpit's own outlines. */
@@ -12658,6 +12800,24 @@ class ArtLibrary {
     this.themeKey = null;
     this.themeExtras = null;     // optional hook: (atlas, track, palette) => define circuit-specific drawings (map...)
     this.timings = {};
+    this.artwork = null;         // hand-drawn images replacing drawings (art/artwork.js), null when none were built in
+  }
+
+  /** Decode the hand-drawn images built into the page, if any; call before drawing anything. */
+  async loadArtwork(files = embeddedArtwork()) {
+    if (!files) return;
+    const t0 = performance.now();
+    this.artwork = await Artwork.load(files, THEME_IDS);
+    this.staticAtlas.replace = this.artworkReplacer(null);
+    this.timings.artwork = performance.now() - t0;
+    console.log(`[dessins] ${this.artwork.size} image(s) chargée(s)`);
+  }
+
+  artworkReplacer(theme) {
+    return (id, width, height, maxEdge) => {
+      const image = this.artwork.find(id, theme);
+      return image ? { paint: paintImage(image), scale: artworkScale(image, width, height, maxEdge) } : null;
+    };
   }
 
   /** Register a drawing of the static set (cockpit, HUD, effects...) before buildStatic(). */
@@ -12668,6 +12828,11 @@ class ArtLibrary {
     const canvases = this.staticAtlas.build();
     for (let i = 0; i < canvases.length; i++) this.renderer.uploadLayer('atlas', i, canvases[i]);
     this.timings.static = performance.now() - t0;
+    if (this.artwork) {
+      // images whose name is no drawing of the game (scenery is drawn later, per circuit: its names are known from the specs)
+      const unused = this.artwork.unused().filter((name) => !this.specs.has(name) && name !== 'map.track');
+      if (unused.length) console.warn(`[dessins] aucun élément du jeu ne porte ces noms : ${unused.join(', ')}`);
+    }
   }
 
   /**
@@ -12686,6 +12851,13 @@ class ArtLibrary {
       mctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT);
       const yaw = (i / (CAR_ANGLES - 1)) * Math.PI;
       const meta = drawCarFitted(ctx, mctx, model, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT, { yaw, pitch: CAR_VIEW_PITCH, distance: 16 }, { margin: 16, inkWorld: CAR_INK_WORLD });
+      if (this.artwork) {
+        // hand-drawn views take the painted car's frame (same size, same anchor): draw them over the exported layers
+        const drawn = this.artwork.car(i);
+        if (drawn.fixed) { ctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); paintImage(drawn.fixed)(ctx, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); }
+        if (drawn.mask) { mctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); paintImage(drawn.mask)(mctx, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); }
+        else if (drawn.fixed) mctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT);     // a new car without a mask: its own colours only
+      }
       this.renderer.uploadLayer('cars', i * 2, fixed);
       this.renderer.uploadLayer('cars', i * 2 + 1, mask);
       this.cars.push({ layer: i * 2, ppm: meta.ppm, ax: meta.ax, ay: meta.ay, w: CAR_LAYER_WIDTH, h: CAR_LAYER_HEIGHT });
@@ -12717,6 +12889,7 @@ class ArtLibrary {
     for (const s of layout.strips) ids.add(s.id);
     for (const p of layout.props) ids.add(p.id);
     this.themeAtlas = new AtlasBuilder(ATLAS_LAYER_SIZE, STATIC_LAYERS, THEME_LAYERS);
+    if (this.artwork) this.themeAtlas.replace = this.artworkReplacer(track.theme);
     for (const id of ids) {
       const spec = this.specs.get(id);
       if (!spec) throw new Error(`No scenery spec for ${id}`);
@@ -12731,7 +12904,9 @@ class ArtLibrary {
     for (let i = 0; i < canvases.length; i++) this.renderer.uploadLayer('atlas', STATIC_LAYERS + i, canvases[i]);
     const backdrop = makeCanvas(BACKDROP_WIDTH, BACKDROP_HEIGHT), bctx = backdrop.getContext('2d');
     for (let layer = 0; layer < BACKDROP_LAYERS; layer++) {
-      paintBackdropLayer(layer, bctx, BACKDROP_WIDTH, BACKDROP_HEIGHT, palette, layout.theme.backdrop, seeded(hashString(`backdrop:${track.id}:${layer}`)), layout.theme);
+      const drawn = this.artwork && this.artwork.backdrop(layer, track.theme);
+      if (drawn) { bctx.clearRect(0, 0, BACKDROP_WIDTH, BACKDROP_HEIGHT); paintImage(drawn)(bctx, BACKDROP_WIDTH, BACKDROP_HEIGHT); }
+      else paintBackdropLayer(layer, bctx, BACKDROP_WIDTH, BACKDROP_HEIGHT, palette, layout.theme.backdrop, seeded(hashString(`backdrop:${track.id}:${layer}`)), layout.theme);
       this.renderer.uploadLayer('backdrop', layer, backdrop);
     }
     this.timings.theme = performance.now() - t0;
@@ -13038,6 +13213,7 @@ class GameApp {
     this.renderer = new Renderer(this.gpu, { sampleCount: this.quality.sampleCount, carLayers: CAR_ANGLES * 2 });
     this.renderer.init();
     this.art = new ArtLibrary(this.renderer);
+    await this.art.loadArtwork();      // hand-drawn images built into the page (none: nothing changes)
     await this.art.buildCars(options.onProgress || null);
     this.art.setLiveries(ALL_TEAMS);
     if (options.registerArt) options.registerArt(this.art, this);

@@ -1,8 +1,8 @@
 // Bundles src/ (ES modules) and the stylesheet into a single self-contained index.html.
 // No third-party tooling: a small module concatenator that understands the import/export
 // forms used in this code base (named imports/exports, `import * as`, no default exports).
-import { readFileSync, writeFileSync, statSync } from 'node:fs';
-import { dirname, resolve, relative } from 'node:path';
+import { readFileSync, writeFileSync, statSync, existsSync, readdirSync } from 'node:fs';
+import { dirname, resolve, relative, extname, join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 export const root = resolve(dirname(fileURLToPath(import.meta.url)), '../..');
@@ -67,14 +67,44 @@ export function standalonePage(entry, bodyHtml = '<canvas id="c"></canvas>') {
   return `<!doctype html><html><head><meta charset="utf-8"><style>html,body{margin:0;background:#888}</style></head><body>${bodyHtml}<script>\n${bundle}</script></body></html>`;
 }
 
-function buildGame() {
-  const { bundle, count } = bundleModules(resolve(root, 'src/main.js'));
+const IMAGE_TYPES = { '.png': 'image/png', '.jpg': 'image/jpeg', '.jpeg': 'image/jpeg', '.webp': 'image/webp' };
+
+/**
+ * Hand-drawn images of the dessins/ folder (see src/art/artwork.js), as a script line that hands them to the game,
+ * or '' when there are none: the page is then exactly the one built without the folder.
+ */
+export function artworkScript(dir = resolve(root, 'dessins')) {
+  const files = {};
+  const walk = (folder) => {
+    for (const entry of readdirSync(folder, { withFileTypes: true }).sort((a, b) => a.name.localeCompare(b.name))) {
+      if (entry.name.startsWith('.')) continue;
+      const path = join(folder, entry.name);
+      if (entry.isDirectory()) walk(path);
+      else if (IMAGE_TYPES[extname(entry.name).toLowerCase()]) {
+        files[relative(dir, path).split('\\').join('/')] = `data:${IMAGE_TYPES[extname(entry.name).toLowerCase()]};base64,${readFileSync(path).toString('base64')}`;
+      }
+    }
+  };
+  if (existsSync(dir)) walk(dir);
+  const names = Object.keys(files);
+  if (!names.length) return { script: '', names };
+  return { script: `globalThis.__VIRAGE_ARTWORK__ = ${JSON.stringify(files)};\n`, names };
+}
+
+/** npm run build [-- <images folder> [<output file>]]: by default dessins/ and index.html. */
+function buildGame(artworkDir = resolve(root, 'dessins'), out = resolve(root, 'index.html')) {
+  const { bundle: code, count } = bundleModules(resolve(root, 'src/main.js'));
+  const artwork = artworkScript(artworkDir);
+  const bundle = artwork.script + code;
   const css = readFileSync(resolve(root, 'src/ui/app.css'), 'utf8');
   const template = readFileSync(resolve(root, 'src/ui/index.template.html'), 'utf8');
   const html = template.replace('/*__STYLE__*/', () => css).replace('/*__SCRIPT__*/', () => bundle);
-  const out = resolve(root, 'index.html');
   writeFileSync(out, html);
-  console.log(`index.html: ${statSync(out).size} bytes, ${count} modules`);
+  console.log(`${relative(root, out) || out}: ${statSync(out).size} bytes, ${count} modules`);
+  if (artwork.names.length) console.log(`dessins/ : ${artwork.names.length} image(s) intégrée(s)\n  ${artwork.names.join('\n  ')}`);
 }
 
-if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) buildGame();
+if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
+  const [dir, out] = process.argv.slice(2);
+  buildGame(dir ? resolve(dir) : undefined, out ? resolve(out) : undefined);
+}
