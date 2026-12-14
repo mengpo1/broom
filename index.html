@@ -728,15 +728,16 @@ const COLLISION_TUNING = {
   flightSideClearance: 0.4,      // m between the two cars side by side at the landing: the car is thrown a little to the side
                                  // it was already on, so that it does not come down in the path of the car it flew over
   flightTimeCarMax: 1.1,         // s: longest flight of the hard accident (0.85 s measured, more only when needed to get past)
+  flightWallSideMargin: 0.3,     // m: a flight that reaches the pit wall at least this far from its line is known to be on that side (pit lane or track)
   flightHoldTime: 0.12,          // s before the planned landing from which the place where the car will come down is looked at
   flightHoldMax: 0.5,            // s: the landing waits at most this long when the car is not past the other one yet although
                                  //    still gaining on it (that car sped up more than expected)
   // While a car is under it, or where it would land, the landing waits too (the place where it comes down is chosen
   // free of every car at the take-off, so this only acts when a car changed its speed or its line during the flight),
   // but not for as long as that car likes: the car in flight gets clear of it, and all the waits of a flight are limited.
-  flightYieldSpeed: 8,           // m/s (29 km/h) kept between the speed of the car in flight and that of any car below it: it
+  flightYieldSpeed: 10,          // m/s (36 km/h) kept between the speed of the car in flight and that of any car below it: it
                                  //    passes it or lets it go, whichever is nearer its own speed. Two lengths of car at that
-                                 //    difference: a car below is left within about 1.2 s, whatever it does. Once it has let
+                                 //    difference: a car below is left within about 1 s, whatever it does. Once it has let
                                  //    a car go, it lets every car below go for the rest of that flight
   flightYieldSlack: 5,           // m/s: once it is passing a car it goes no faster than that speed plus this: a car speeding up
                                  //    below does not pull it along (it is then let go). Smaller, it lets cars go more often and
@@ -750,8 +751,9 @@ const COLLISION_TUNING = {
   flightWaitMax: 3.5,            // s: the longest a flight can go on beyond its planned time, whatever the reason (the wait
                                  //    above included). One car alone has not been seen to use it up, whatever it does, the
                                  //    reset key included, but not by much: passed nearly to the end (1.2 s), let go over its
-                                 //    whole length (1.2 s), then stopping dead under the car in flight (0.8 s), 3.2 s at the
-                                 //    worst found by searches made for that (docs/specifications/collisions.md). Two cars
+                                 //    whole length (1.2 s), then stopping dead under the car in flight: 2.35 s at the worst
+                                 //    found with the gap of 36 km/h (3.2 s with 29 km/h; work/scripts/flight-wait-one-car-search.mjs,
+                                 //    docs/specifications/collisions.md). Two cars
                                  //    taking turns under it can. Beyond, last resort: the car is put back on the track on a
                                  //    free place, as a car that has left the road is. It is never set down where it is if a
                                  //    car is there
@@ -3266,7 +3268,7 @@ __modules["src/physics/wheel-contacts.js"] = { WHEEL_LAYOUT, wheelRectangles, wh
 // car into a recoverable hop.
 
 const { clamp } = __modules["src/core/math.js"];
-const { relativeS } = __modules["src/tracks/track-builder.js"];
+const { relativeS, locateOnTrack } = __modules["src/tracks/track-builder.js"];
 const { CAR_STATE, LANDING, placeCar, startSpin, startAirborne, startHop, putBackOnTrack } = __modules["src/physics/car-physics.js"];
 const { COLLISION_TUNING } = __modules["src/physics/collision-tuning.js"];
 const { wheelStrike } = __modules["src/physics/wheel-contacts.js"];
@@ -3315,19 +3317,80 @@ let course = null;                       // and the track, when the caller gave 
 /**
  * Is the pit wall between the car in flight `car` and the car `o`, for a flight that ends in `time` seconds? Then `o`
  * cannot be under it, wherever the flight would end "on paper": a car in flight is kept on its side of the wall like
- * any other. That is so when one of them is in the pit lane and the other on the track, the car in flight is
- * alongside the wall, and `o` is alongside it too, by more than their lengths from both of its ends, now and when the
- * flight ends. In the pit entry and exit no wall stands: a car in flight there can end on either side (it becomes a car
- * of the pit lane in the air when it crosses into the entry), and every car counts. Without a track: every car counts.
+ * any other. That is so when the car in flight is on one side of the wall and `o` on the other, the car in flight is
+ * alongside the wall (or will be, see flightSide), and `o` is alongside it too, by more than their lengths from both
+ * of its ends, now and when the flight ends. In the pit entry and exit no wall stands: a car in flight there can end on
+ * either side (it becomes a car of the pit lane in the air when it crosses into the entry), and every car counts,
+ * unless it is sure to reach the wall on a known side. Without a track: every car counts.
+ * @param side  the side of the wall the car in flight is on when it lands (flightSide): true in the pit lane, false on
+ *              the track, null when it is not alongside the wall then or cannot be told
  */
-function pitWallBetween(car, o, time) {
-  if (!course || car.inPit === o.inPit) return false;
-  const pit = course.pit, own = relativeS(course, car.s);
-  if (own < pit.wallStartS || own > pit.wallEndS) return false;
+function pitWallBetween(car, o, time, side) {
+  if (!course || side === null || side === o.inPit) return false;
+  const pit = course.pit;
   const now = relativeS(course, o.s), then = now + o.speed * time;
   const room = car.params.halfLength + o.params.halfLength + COLLISION_TUNING.flightClearance;
   return Math.min(now, then) >= pit.wallStartS + room && Math.max(now, then) <= pit.wallEndS - room;
 }
+
+const landing = { index: 0, s: 0, d: 0 };
+
+/**
+ * On which side of the pit wall is the car in flight when it comes down at (lx, lz)? Alongside the wall now: the side it
+ * is marked on (the wall keeps it there). Still before the wall (in the 60 m of the pit entry, or before it) and coming
+ * down alongside it: the side is the one it will be on as it reaches the start of the wall, where the race marks it
+ * (car-physics.js, collideBoundaries). A flight goes in a straight line (its sideways drift grows with the distance it
+ * travels), so its offset there lies on the line from where it is to where it lands. Told only when that is clear of
+ * the line of the wall by flightWallSideMargin, and of the barrier on the other side; null otherwise (every car counts,
+ * as before). Elsewhere: null.
+ */
+function flightSide(car, lx, lz) {
+  if (!course) return null;
+  const pit = course.pit, own = relativeS(course, car.s);
+  if (own >= pit.wallStartS && own <= pit.wallEndS) return car.inPit;
+  if (own > pit.wallStartS) return null;
+  // (the search looks near a hint: the sample where it comes down, from its distance along the track here)
+  const n = course.n, k = car.segIndex;
+  const hint = k < 0 ? -1 : (((k + Math.round(((lx - car.x) * course.tx[k] + (lz - car.z) * course.tz[k]) / course.ds)) % n) + n) % n;
+  locateOnTrack(course, lx, lz, hint, landing);
+  const down = own + relativeS(course, landing.s - car.s);
+  if (down < pit.wallStartS || down > pit.wallEndS) return null;
+  const d = car.d + (landing.d - car.d) * (pit.wallStartS - own) / Math.max(1e-6, down - own);
+  const dp = d * pit.side, margin = COLLISION_TUNING.flightWallSideMargin;
+  if (Math.abs(dp - pit.wallD) < margin) return null;
+  const L = course.length, i = Math.floor((((pit.wallStartS % L) + L) % L) / course.ds) % course.n;
+  const far = (pit.side > 0 ? course.barrierL[i] : course.barrierR[i]) - car.params.halfWidth;
+  if (-dp > far - margin) return null;
+  return dp > pit.wallD;
+}
+/**
+ * How far sideways will the pit wall move the car in flight that comes down at (lx, lz), when it reaches the start of
+ * the wall in the air, or within `reach` metres of rolling after it has come down? A car that reaches the nose of the
+ * wall with its body across the line of the wall is moved at once, in one step, to the side it is marked on
+ * (car-physics.js, collideBoundaries: by up to its half-width plus half the wall, about 1.2 m), and a car further from
+ * the line is kept off it: the place where it comes down is then not the place where it ends. Returns the change of its
+ * offset (metres, in the direction of d), 0 when the wall does not move it (alongside the wall already, the wall keeps
+ * it on its side all along, in the air too: the place where it is is where it ends).
+ */
+function wallShift(car, lx, lz, reach) {
+  if (!course) return 0;
+  const pit = course.pit, own = relativeS(course, car.s);
+  if (own >= pit.wallStartS || own + Math.hypot(lx - car.x, lz - car.z) + reach + 5 < pit.wallStartS) return 0;
+  const n = course.n, k = car.segIndex;
+  const hint = k < 0 ? -1 : (((k + Math.round(((lx - car.x) * course.tx[k] + (lz - car.z) * course.tz[k]) / course.ds)) % n) + n) % n;
+  locateOnTrack(course, lx, lz, hint, landing);
+  const down = own + relativeS(course, landing.s - car.s);
+  if (down + reach < pit.wallStartS || down > pit.wallEndS) return 0;
+  // its offset where it reaches the start of the wall: on its straight path in the air (as flightSide), or where it came
+  // down when it is on the ground by then; it is marked on the side of the line it is on there
+  const d = down > pit.wallStartS ? car.d + (landing.d - car.d) * (pit.wallStartS - own) / Math.max(1e-6, down - own) : landing.d;
+  const half = pit.wallThickness / 2 + car.params.halfWidth, lp = landing.d * pit.side;
+  const to = d * pit.side > pit.wallD ? Math.max(lp, pit.wallD + half) : Math.min(lp, pit.wallD - half);
+  wallRoll = Math.max(0, pit.wallStartS - down);
+  return (to - lp) * pit.side;
+}
+let wallRoll = 0;                          // (wallShift: metres it still rolls on the ground, after it has come down, before the wall moves it)
+
 let touched = new Uint8Array(32);         // per car: its body touched another car in this step
 let apart = new Int16Array(256);          // pairs of cars close to each other whose bodies did not touch
 
@@ -3625,10 +3688,11 @@ function flightPlan(car, other, cars, baseTime, maxTime, decel, aside) {
       if (Math.abs(free) < room) shift = (free > 0 || (free === 0 && side >= 0) ? room : -room) - free;
     }
     const lx = car.x + ux * reach - uz * shift, lz = car.z + uz * reach + ux * shift;
+    const wallSide = flightSide(car, lx, lz);
     let clear = true;
     for (let i = 0; i < cars.length && clear; i++) {
       const o = cars[i];
-      if (o === car || o.removed || pitWallBetween(car, o, time)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
+      if (o === car || o.removed || pitWallBetween(car, o, time, wallSide)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
       let dx, dz, margin = T.flightClearance * 0.5;
       if (o.state === CAR_STATE.AIRBORNE) { placeOfFlight(o, time, spot); dx = spot[0] - lx; dz = spot[1] - lz; margin += T.flightClearance; }   // (less sure: more room)
       else { worldVelocity(o, vb); dx = o.x + vb[0] * time - lx; dz = o.z + vb[1] * time - lz; }
@@ -3739,6 +3803,14 @@ function holdLanding(car, cars, dt, track, emit) {
   const ahead = Math.max(1, Math.ceil(left / dt - 1e-6)) * dt;
   const travel = speed > 0 ? Math.max(0, speed * ahead - 0.5 * decel * ahead * ahead) : Math.min(0, speed * ahead + 0.5 * decel * ahead * ahead);
   const lx = car.x + ux * travel, lz = car.z + uz * travel;
+  // and where it ends if the pit wall moves it as it reaches the start of the wall (wallShift): there too, the place must
+  // be free (the wall does not look at the cars it moves it into)
+  const shift = wallShift(car, lx, lz, Math.max(0, natural) * T.flightHoldTime);
+  // (when it comes down before the wall, it is moved where it reaches the start of the wall, a little later: that place,
+  // at that time)
+  const si = landing.index, roll = shift ? wallRoll : 0;
+  const sx = shift ? lx + course.nx[si] * shift + ux * roll : lx, sz = shift ? lz + course.nz[si] * shift + uz * roll : lz;
+  const late = ahead + roll / Math.max(1, natural);
   // not past the car that threw it up yet, though still gaining on it
   let wait = false;
   const other = car.launchOther >= 0 ? cars[car.launchOther] : null;
@@ -3750,9 +3822,10 @@ function holdLanding(car, cars, dt, track, emit) {
   }
   // the cars under it now, or where it will land (it only starts coming down once nothing is below), and how fast they go along its line
   let below = 0;
+  const wallSide = flightSide(car, lx, lz);
   for (let i = 0; i < cars.length; i++) {
     const o = cars[i];
-    if (o === car || o.removed || pitWallBetween(car, o, ahead)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
+    if (o === car || o.removed || pitWallBetween(car, o, ahead, wallSide)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
     // another car in flight: the one that took off first goes first, and does not look at the other (if each of two
     // cars waiting over each other let the other go, on the speed the other had a step before, the two would chase each
     // other's speed down without end). The later one gets clear of it as of any car.
@@ -3765,6 +3838,10 @@ function holdLanding(car, cars, dt, track, emit) {
     if (!under) {
       const dx = o.x + vb[0] * ahead - lx, dz = o.z + vb[1] * ahead - lz;
       under = dx * dx + dz * dz <= 30 && boxOverlap(car, o, dx, dz, T.flightClearance * 0.5) > 0;
+      if (!under && shift) {
+        const ex = o.x + vb[0] * late - sx, ez = o.z + vb[1] * late - sz;
+        under = ex * ex + ez * ez <= 30 && boxOverlap(car, o, ex, ez, T.flightClearance * 0.5) > 0;
+      }
     }
     if (!under) continue;
     // its speed along the line of the car in flight, and how far the car in flight still has to gain on it to be past it
@@ -3877,19 +3954,23 @@ function standsClear(car, cars) {
 /**
  * Last resort of a flight whose landing has waited flightWaitMax in all: the car is taken out of the air and put
  * back on the track, stationary, on the nearest free place behind where it is (its own line first, then the middle
- * of the road, then either side), as a car that has left the road is (same protection, same event). Always done:
- * returns true.
+ * of the road, then either side; a car of the pit lane, alongside the wall, across the whole width of the lane), as a
+ * car that has left the road is (same protection, same event). Always done: returns true.
  */
 function putBack(car, cars, track, emit) {
   if (track) {
     const pit = track.pit, s0 = car.s, d0 = car.d, room = Math.max(0, track.halfWidth - car.params.halfWidth - 0.5);
     const own = clamp(d0, -room, room), lane = car.inPit;
+    // (the lane between the wall and the garages, for the centre of the car: lines about a metre apart)
+    const wallSide = pit.wallD + pit.wallThickness / 2 + car.params.halfWidth + 0.1, garageSide = pit.outerD - car.params.halfWidth - 0.1;
+    const laneLines = Math.max(2, Math.round(garageSide - wallSide) + 1);
     for (let k = 0; k < 160; k++) {
       // a car of the pit lane stays in the pit lane for as long as the place is alongside the pit wall (its own line,
-      // then the line of the lane); otherwise, and for any other car, a place on the track
+      // then the line of the lane, then lines a metre apart across the whole width of the lane, from the wall to the
+      // garages); otherwise, and for any other car, a place on the track
       const rel = relativeS(track, s0 - k * 1.5), inLane = lane && rel >= pit.wallStartS && rel <= pit.wallEndS;
-      for (let i = 0; i < (inLane ? 2 : 4); i++) {
-        placeCar(car, track, s0 - k * 1.5, inLane ? (i === 0 ? d0 : pit.side * pit.laneD) : i === 0 ? own : i === 1 ? 0 : i === 2 ? room * 0.6 : -room * 0.6);
+      for (let i = 0; i < (inLane ? 2 + laneLines : 4); i++) {
+        placeCar(car, track, s0 - k * 1.5, inLane ? (i === 0 ? d0 : i === 1 ? pit.side * pit.laneD : pit.side * (wallSide + (i - 2) * (garageSide - wallSide) / (laneLines - 1))) : i === 0 ? own : i === 1 ? 0 : i === 2 ? room * 0.6 : -room * 0.6);
         // (it is further back than it was: its distance covered in the race goes back by as much)
         if (standsClear(car, cars)) { putBackOnTrack(car, track, car.s, car.d, emit); car.inPit = inLane; car.progress -= k * 1.5; return true; }
       }
@@ -4487,7 +4568,9 @@ function updateAiController(ai, car, race, dt) {
   const pit = track.pit;
   const rel = relativeS(track, car.s);
   decidePitStop(ai, car, race, rel);
-  if (race.rules.pitStops && (car.wantsPit || car.inPit)) {
+  // (a car in the pit lane, alongside the wall, follows it whatever the rules: one put back there, or come down there
+  // after a flight. Without pit stops a car only nudged into the pit entry, before the wall, goes back to the track)
+  if ((race.rules.pitStops && (car.wantsPit || car.inPit)) || (car.inPit && rel >= pit.wallStartS)) {
     const edgeD = pit.side * (hw - 1.7), laneD = pit.side * pit.laneD;
     const relLook = rel + look * 0.8;
     if (car.wantsPit && !car.inPit && rel > pit.entryS - 230 && rel < pit.entryS) {
