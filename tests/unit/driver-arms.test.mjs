@@ -12,12 +12,12 @@ const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 test('driver arms: the straight wheel: hands at ten to two, wrists at the cuff of the glove, elbows where the single drawing had them', () => {
   assert.equal(S, STEERING.size, 'same units as the wheel drawing');
   const pose = armPose(0);
-  // (paintGlove: grip at the middle of the rim plus the glove, ten to two; wrist (along -0.18, out 0.036) at GLOVE_SCALE; elbow (+-0.35 S, 1.3 S))
+  // (paintGlove: grip at the middle of the rim plus the glove, ten to two; wrist P(-0.1, 0.03) at GLOVE_SCALE; elbow (+-0.35 S, 1.3 S))
   for (const side of ['left', 'right']) {
     const a = HAND_BASE[side], arm = pose[side];
     assert.ok(near(arm.grip[0], Math.cos(a) * GRIP_RADIUS) && near(arm.grip[1], Math.sin(a) * GRIP_RADIUS));
     let tx = -Math.sin(a), ty = Math.cos(a); if (ty > 0) { tx = -tx; ty = -ty; }
-    const g = GLOVE_SCALE, wrist = [arm.grip[0] - tx * S * 0.18 * g + Math.cos(a) * S * 0.036 * g, arm.grip[1] - ty * S * 0.18 * g + Math.sin(a) * S * 0.036 * g];
+    const g = GLOVE_SCALE, wrist = [arm.grip[0] - tx * S * 0.18 * g + Math.cos(a) * S * 0.03 * g, arm.grip[1] - ty * S * 0.18 * g + Math.sin(a) * S * 0.03 * g];
     assert.ok(near(arm.wrist[0], wrist[0], 1e-6) && near(arm.wrist[1], wrist[1], 1e-6), `${side} wrist`);
     assert.deepEqual(arm.elbow.map((v) => Math.round(v * 1e6) / 1e6), ELBOW[side].map((v) => Math.round(v * 1e6) / 1e6), `${side} elbow`);
     assert.equal(arm.crossed, false);

@@ -30,7 +30,7 @@ export const ELBOW_TURN_MAX = 0.3;
 /** How far the hand on the inside of the turn follows the rim (radians): the validated full lock, 54 degrees. */
 export const TRAILING_TRAVEL = 0.95;
 /** The wrist, from the grip point of the LEFT hand painted at angle PI: along the rim (up = -y) and outward. */
-export const WRIST_OFFSET = [-S * 0.036 * 1.55, S * 0.18 * 1.55];   // (glove-art.js: (along -0.18, out 0.036), inside the cuff, the tangent up and the outward normal to the left, at GLOVE_SCALE)
+export const WRIST_OFFSET = [-S * 0.03 * 1.75, S * 0.18 * 1.75];   // (paintGlove: P(-0.18, 0.03), at the end of the gauntlet, the tangent up and the outward normal to the left, at GLOVE_SCALE)
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 

@@ -8,7 +8,6 @@
 // All positions are in "reference pixels": the view of a 2560 px wide screen at the rest field
 // of view, relative to the point (screen centre, horizon line).
 
-import { paintGloveStyle } from './glove-art.js';
 import { VIEW_CONFIG } from '../../core/config.js';
 import { buildCarModel, buildFrontWheelModel, CAR_DIMENSIONS, TREAD_PHASES, STREAK_PHASES, FAST_PHASES, MIRROR_MOUNT } from '../vehicles/car-model.js';
 import { drawCar } from '../vehicles/car-illustrator.js';
@@ -27,9 +26,7 @@ export const STEERING = { x: 0, y: 872, size: 800, squash: 0.9, extra: 0.55 };  
 /** Glove drawing: a square around the grip point, in wheel units. */
 export const GLOVE_CANVAS = 760;
 /** Size of the hand on the rim, against the first drawing (which was half the size of a real hand on such a wheel). */
-export const GLOVE_SCALE = 1.55;
-/** Treatment of the glove (glove-art.js): 'ligne', 'peint' or 'epure'. */
-export const GLOVE_STYLE = 'ligne';
+export const GLOVE_SCALE = 1.75;
 /**
  * Sleeve drawing, in wheel units: the forearm along x, from the wrist (wristX, height / 2) to the elbow, `length`
  * being its length with the wheel straight (so that the straight wheel shows the arms exactly as they were painted
@@ -220,12 +217,59 @@ export function paintSleeve(ctx, wrist, elbow, S, suit) {
 }
 
 /**
- * Gloved hand on the rim at canvas angle `a`, (hx, hy) the grip point, seen from the driver's seat: the fingers
- * wrapped round the rim, the thumb lying along its inner side, a flared cuff closed by a strap in the team colour
- * (glove-art.js, in the treatment GLOVE_STYLE).
+ * Gloved hand on the rim at canvas angle `a`, (hx, hy) the grip point, seen from the driver's seat: a large
+ * light racing glove draped over the rim -- the back of the hand on top of it, four broad fingers laid over its
+ * outer edge, the thumb hooked on its inner side, a long gauntlet toward the wrist closed by a strap in the
+ * team colour. Soft cool shading, ink outline. Local frame (in units of S, before GLOVE_SCALE): `along` up the
+ * rim, `out` away from the hub; the rim covers out = -0.049 .. +0.025.
  */
 export function paintGlove(ctx, hx, hy, a, S, glove, strapColour = '#b0342c') {
-  paintGloveStyle(ctx, GLOVE_STYLE, hx, hy, a, S, GLOVE_SCALE, glove, strapColour);
+  const ux = Math.cos(a), uy = Math.sin(a);
+  const [tx, ty] = handTangent(a);
+  const P = (along, out) => [hx + (tx * along + ux * out) * GLOVE_SCALE * S, hy + (ty * along + uy * out) * GLOVE_SCALE * S];
+  const shade = mixHex(glove, '#7d95bd', 0.45), deep = mixHex(glove, '#4e6590', 0.62), light = '#ffffff';
+  const shape = (pts, tension = 0.6) => { ctx.beginPath(); closedCurve(ctx, pts, tension); };
+  const ink = (width) => { ctx.strokeStyle = INK; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); };
+  const part = (pts, tension, dark, lit) => {        // flat colour, a cool shade on the side away from the light, a highlight
+    shape(pts, tension); ctx.fillStyle = glove; ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = shade; shape(dark, 0.5); ctx.fill();
+    if (lit) { ctx.fillStyle = light; shape(lit, 0.6); ctx.fill(); }
+    ctx.restore();
+  };
+  const crease = (pts, w = 2.2) => brushCurve(ctx, pts, w, { color: deep, taper: 0.45 });
+
+  // ---- gauntlet: long and flared, from the wrist to the heel of the hand, strap in the team colour
+  const cuff = [P(-0.2, -0.02), P(-0.205, 0.075), P(-0.16, 0.088), P(-0.085, 0.07), P(-0.06, 0.02), P(-0.07, -0.04), P(-0.13, -0.045)];
+  part(cuff, 0.45, [P(-0.25, 0.04), P(-0.05, 0.05), P(-0.05, 0.12), P(-0.25, 0.12)], [P(-0.18, -0.02), P(-0.1, -0.03), P(-0.1, -0.015), P(-0.18, -0.006)]);
+  shape(cuff, 0.45); ink(COCKPIT_INK);
+  const strap = [P(-0.142, -0.044), P(-0.15, 0.084), P(-0.118, 0.08), P(-0.11, -0.044)];
+  ctx.beginPath(); ctx.moveTo(...strap[0]); for (let i = 1; i < 4; i++) ctx.lineTo(...strap[i]); ctx.closePath();
+  ctx.fillStyle = strapColour; ctx.fill(); ink(2.8);
+  crease([P(-0.185, 0.0), P(-0.165, 0.03), P(-0.17, 0.06)]);
+
+  // ---- back of the hand, lying over the rim
+  const back = [P(-0.08, -0.04), P(-0.085, 0.03), P(-0.06, 0.06), P(0.0, 0.066), P(0.06, 0.062), P(0.082, 0.03), P(0.078, -0.02), P(0.04, -0.045), P(-0.03, -0.05)];
+  part(back, 0.55, [P(-0.12, 0.025), P(0.1, 0.03), P(0.1, 0.1), P(-0.12, 0.1)], [P(-0.05, -0.03), P(0.03, -0.035), P(0.04, -0.018), P(-0.04, -0.01)]);
+  shape(back, 0.55); ink(COCKPIT_INK);
+  crease([P(-0.055, 0.0), P(-0.02, 0.012), P(0.02, 0.012), P(0.05, 0.004)]);          // stitched panel of the back
+
+  // ---- four broad fingers laid over the outer edge of the rim, from the little finger (low) to the index (high)
+  const fingers = [{ m: -0.058, w: 0.02, len: 0.06 }, { m: -0.02, w: 0.022, len: 0.074 }, { m: 0.02, w: 0.022, len: 0.078 }, { m: 0.058, w: 0.02, len: 0.07 }];
+  for (const { m, w, len } of fingers) {
+    const r0 = 0.05, r1 = r0 + len;
+    const finger = [P(m - w, r0), P(m - w * 1.05, (r0 + r1) / 2), P(m - w * 0.85, r1 - w * 0.5), P(m, r1), P(m + w * 0.85, r1 - w * 0.5), P(m + w * 1.05, (r0 + r1) / 2), P(m + w, r0)];
+    part(finger, 0.6, [P(m - w * 2, r0 + len * 0.55), P(m + w * 2, r0 + len * 0.55), P(m + w * 2, r1 + 0.02), P(m - w * 2, r1 + 0.02)],
+      [P(m - w * 0.6, r0 + 0.008), P(m - w * 0.1, r0 + 0.008), P(m - w * 0.1, r0 + len * 0.45), P(m - w * 0.6, r0 + len * 0.45)]);
+    shape(finger, 0.6); ink(COCKPIT_INK * 0.9);
+    crease([P(m - w * 0.7, r0 + len * 0.5), P(m, r0 + len * 0.46), P(m + w * 0.7, r0 + len * 0.5)], 2);
+  }
+
+  // ---- thumb hooked on the inner side of the rim, pointing up it
+  const thumb = [P(0.02, -0.02), P(0.05, -0.05), P(0.082, -0.07), P(0.104, -0.066), P(0.106, -0.046), P(0.084, -0.028), P(0.06, -0.008), P(0.035, 0.0)];
+  part(thumb, 0.6, [P(0.0, -0.05), P(0.16, -0.05), P(0.16, -0.09), P(0.0, -0.09)], [P(0.05, -0.03), P(0.08, -0.05), P(0.086, -0.044), P(0.056, -0.024)]);
+  shape(thumb, 0.6); ink(COCKPIT_INK * 0.9);
+  crease([P(0.07, -0.03), P(0.078, -0.044), P(0.078, -0.058)], 1.8);
 }
 
 export function paintSteeringWheel(ctx, S, glove, suit, accent, hands = true) {
