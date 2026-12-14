@@ -728,15 +728,16 @@ const COLLISION_TUNING = {
   flightSideClearance: 0.4,      // m between the two cars side by side at the landing: the car is thrown a little to the side
                                  // it was already on, so that it does not come down in the path of the car it flew over
   flightTimeCarMax: 1.1,         // s: longest flight of the hard accident (0.85 s measured, more only when needed to get past)
+  flightWallSideMargin: 0.3,     // m: a flight that reaches the pit wall at least this far from its line is known to be on that side (pit lane or track)
   flightHoldTime: 0.12,          // s before the planned landing from which the place where the car will come down is looked at
   flightHoldMax: 0.5,            // s: the landing waits at most this long when the car is not past the other one yet although
                                  //    still gaining on it (that car sped up more than expected)
   // While a car is under it, or where it would land, the landing waits too (the place where it comes down is chosen
   // free of every car at the take-off, so this only acts when a car changed its speed or its line during the flight),
   // but not for as long as that car likes: the car in flight gets clear of it, and all the waits of a flight are limited.
-  flightYieldSpeed: 8,           // m/s (29 km/h) kept between the speed of the car in flight and that of any car below it: it
+  flightYieldSpeed: 10,          // m/s (36 km/h) kept between the speed of the car in flight and that of any car below it: it
                                  //    passes it or lets it go, whichever is nearer its own speed. Two lengths of car at that
-                                 //    difference: a car below is left within about 1.2 s, whatever it does. Once it has let
+                                 //    difference: a car below is left within about 1 s, whatever it does. Once it has let
                                  //    a car go, it lets every car below go for the rest of that flight
   flightYieldSlack: 5,           // m/s: once it is passing a car it goes no faster than that speed plus this: a car speeding up
                                  //    below does not pull it along (it is then let go). Smaller, it lets cars go more often and
@@ -750,8 +751,9 @@ const COLLISION_TUNING = {
   flightWaitMax: 3.5,            // s: the longest a flight can go on beyond its planned time, whatever the reason (the wait
                                  //    above included). One car alone has not been seen to use it up, whatever it does, the
                                  //    reset key included, but not by much: passed nearly to the end (1.2 s), let go over its
-                                 //    whole length (1.2 s), then stopping dead under the car in flight (0.8 s), 3.2 s at the
-                                 //    worst found by searches made for that (docs/specifications/collisions.md). Two cars
+                                 //    whole length (1.2 s), then stopping dead under the car in flight: 2.35 s at the worst
+                                 //    found with the gap of 36 km/h (3.2 s with 29 km/h; work/scripts/flight-wait-one-car-search.mjs,
+                                 //    docs/specifications/collisions.md). Two cars
                                  //    taking turns under it can. Beyond, last resort: the car is put back on the track on a
                                  //    free place, as a car that has left the road is. It is never set down where it is if a
                                  //    car is there
@@ -850,6 +852,8 @@ function createCarState(index) {
     // a landing that waits (see holdLanding in collisions.js): time waited in this flight, how the car is getting
     // clear of what is under it (0: nothing below, +1: ahead of it, -1: letting it go), and whether it moves backwards
     airWaited: 0, airMode: 0, airBack: false, airDirX: 1, airDirZ: 0, airCap: 0, airSpeed: 0, airFree: true, airTarget: 0, airLetGo: false, airBehind: false, airSettle: 0,
+    // experimental steering variants only (vehicles/steering-variants.js); `steering` is null for the validated driving
+    steering: null, steerHold: 0, steerExtra: 0, steerShown: 0, driftYaw: 0,
   };
 }
 
@@ -867,6 +871,7 @@ function placeCar(car, track, s, d) {
   car.segIndex = i; car.s = f * track.ds; car.d = d;
   car.speed = 0; car.vLat = 0; car.yawRate = 0; car.velX = 0; car.velZ = 0; car.steer = 0;
   car.gear = 1; car.reverse = false; car.slip = 0; car.wheelspin = 0;
+  car.steerHold = 0; car.steerExtra = 0; car.steerShown = 0; car.driftYaw = 0;
   car.prevX = car.x; car.prevY = car.y; car.prevZ = car.z; car.prevHeading = car.heading; car.prevPitch = car.pitch;
   car.headingError = 0;
 }
@@ -1046,6 +1051,70 @@ function steeringLock(params, absV, aMax) {
   return lock;
 }
 
+/**
+ * EXPERIMENTAL (car.steering set, see vehicles/steering-variants.js): steering lock of a two-phase
+ * steering. Phase 1 is the ordinary steering; while the request is held at full lock, phase 2 turns
+ * the wheels further. Keeps the progress of phase 2 in car.steerExtra (0..1) and, for the drawings,
+ * the steering really applied as a multiple of the reference full lock in car.steerShown.
+ */
+function heldSteeringLock(car, params, absV, aMax, dt, track) {
+  const sv = car.steering, spec = params.spec;
+  // held: the request is at the end of the travel (a key, or a stick or a mouse pushed to at least `holdThreshold`)
+  // and the steering has reached the position asked for, on the same side
+  const asked = Math.min(1, Math.abs(car.inSteer));
+  const held = asked >= sv.holdThreshold && Math.abs(car.steer) >= asked - 1e-9 && car.inSteer * car.steer > 0;
+  if (held) {
+    car.steerHold += dt;
+    if (car.steerHold >= sv.phase2Delay) {
+      let rate = sv.phase2Rate;
+      if (sv.curvatureGain > 0 && car.segIndex >= 0) {
+        // a bend that asks for more than the car can give, in the direction steered (positive steering and
+        // positive curvature both turn the heading the same way)
+        const need = clamp((track.kappa[car.segIndex] * Math.sign(car.steer) * absV * absV) / aMax, 0, 1.5);
+        rate *= 1 + sv.curvatureGain * need;
+      }
+      car.steerExtra = Math.min(1, car.steerExtra + rate * dt);
+    }
+  } else {
+    car.steerHold = 0;
+    car.steerExtra = Math.max(0, car.steerExtra - sv.phase2Return * dt);
+  }
+  const allowance = sv.phase1Allowance + (sv.phase2Allowance - sv.phase1Allowance) * car.steerExtra;
+  let lock = spec.steerLock;
+  if (absV > 6) {
+    const gripLock = Math.atan((params.wheelbase * aMax * allowance) / (absV * absV));
+    lock = lerp(lock, Math.min(lock, gripLock), params.profile.steerAssist);
+  }
+  car.steerShown = (car.steer * lock) / steeringLock(params, absV, aMax);
+  return lock;
+}
+
+/**
+ * EXPERIMENTAL: slide of the rear in phase 2 of a held steering. The car turns in faster than its
+ * path: its heading gains `driftYaw`, and the same rotation is taken out of its velocity as a
+ * sideways slide, which the tyres then win back (more slowly than usual: driftRecovery).
+ */
+function heldSteeringDrift(car, params, v, aMax, slip, sGrip, dt, emit) {
+  const sv = car.steering;
+  if (!(sv.driftGain > 0)) return;
+  const target = car.steerExtra > 0 && slip > 0
+    ? Math.sign(car.steer) * sv.driftGain * car.steerExtra * Math.min(slip, sv.driftSlipCap) * (aMax / Math.max(Math.abs(v), 8))
+    : 0;
+  car.driftYaw = damp(car.driftYaw, target, sv.driftResponse, dt);
+  if (target === 0 && Math.abs(car.driftYaw) < 1e-4) car.driftYaw = 0;          // (dies out for good instead of fading forever)
+  if (car.driftYaw === 0) return;
+  car.heading = wrapAngle(car.heading + car.driftYaw * dt);
+  car.vLat -= v * car.driftYaw * dt;
+  // the tyres are saturated: the slide is won back more slowly while phase 2 lasts
+  car.vLat *= Math.exp(params.spec.lateralRecovery * sGrip * dt * (1 - sv.driftRecovery) * car.steerExtra);
+  if (sv.spinAngle > 0 && Math.abs(car.vLat) > Math.tan(sv.spinAngle) * Math.max(Math.abs(v), 8)) {
+    car.steerExtra = 0; car.steerHold = 0; car.driftYaw = 0;
+    // (a spin of the driver's own making, no shock: not a 'crash' -- no bang, no smoke cloud -- the tyres already squeal and smoke)
+    startSpin(car, Math.abs(car.vLat), Math.sign(car.yawRate) || 1, null);
+    if (emit) emit('spinout', car.index, Math.abs(car.vLat));
+  }
+}
+
 function surfaceGrip(surface, profile) {
   switch (surface) {
     case SURFACE.KERB: return 0.94;
@@ -1075,6 +1144,11 @@ function stepCar(car, track, dt, rules, emit) {
   car.clock += dt;
   const spec = car.params.spec;
 
+  // held-steering variants: outside ordinary driving (grid, pit service, spin, flight, wreck, reset) the steering is
+  // not wound on and the cockpit shows the steering of the car, not what phase 2 had built up before
+  if (car.steering && car.state !== CAR_STATE.RACING && car.state !== CAR_STATE.RETIRED) {
+    car.steerShown = car.steer; car.steerExtra = 0; car.steerHold = 0; car.driftYaw = 0;
+  }
   switch (car.state) {
     case CAR_STATE.GRID:
     case CAR_STATE.SERVICE: {
@@ -1204,7 +1278,11 @@ function stepDrive(car, track, dt, rules, emit) {
   const steerTarget = clamp(car.inSteer, -1, 1);
   const towardCentre = Math.abs(steerTarget) < Math.abs(car.steer) || steerTarget * car.steer < 0;
   car.steer = moveToward(car.steer, steerTarget, (towardCentre ? spec.steerReturnRate : spec.steerRate) * dt);
-  const lock = steeringLock(p, absV, aMax);
+  // (a held-steering variant applies while the player drives; when the computer drives the player's car -- pit lane,
+  // after the finish -- it is the validated steering, and what phase 2 had built up is dropped)
+  const heldSteering = !!car.steering && !car.pitAuto && !car.autoDrive && !car.finished;
+  if (car.steering && !heldSteering) { car.steerHold = 0; car.steerExtra = 0; car.driftYaw = 0; car.steerShown = car.steer; }
+  const lock = heldSteering ? heldSteeringLock(car, p, absV, aMax, dt, track) : steeringLock(p, absV, aMax);
   const yawWanted = (v * Math.tan(car.steer * lock)) / p.wheelbase;
   const latWanted = Math.abs(v * yawWanted);
   let slip = latWanted > aMax ? latWanted / aMax - 1 : 0;
@@ -1302,6 +1380,7 @@ function stepDrive(car, track, dt, rules, emit) {
   if (slip > 0) car.vLat -= Math.sign(car.yawRate) * Math.min(slip, 1.5) * aMax * 0.22 * dt;
   car.vLat *= Math.exp(-spec.lateralRecovery * sGrip * dt);
   car.slip = damp(car.slip, slip + Math.abs(car.vLat) * 0.12, 12, dt);
+  if (heldSteering) heldSteeringDrift(car, p, v, aMax, slip, sGrip, dt, emit);
 
   // ---- integrate position
   const ch = Math.cos(car.heading), sh = Math.sin(car.heading);
@@ -3266,7 +3345,7 @@ __modules["src/physics/wheel-contacts.js"] = { WHEEL_LAYOUT, wheelRectangles, wh
 // car into a recoverable hop.
 
 const { clamp } = __modules["src/core/math.js"];
-const { relativeS } = __modules["src/tracks/track-builder.js"];
+const { relativeS, locateOnTrack } = __modules["src/tracks/track-builder.js"];
 const { CAR_STATE, LANDING, placeCar, startSpin, startAirborne, startHop, putBackOnTrack } = __modules["src/physics/car-physics.js"];
 const { COLLISION_TUNING } = __modules["src/physics/collision-tuning.js"];
 const { wheelStrike } = __modules["src/physics/wheel-contacts.js"];
@@ -3315,19 +3394,80 @@ let course = null;                       // and the track, when the caller gave 
 /**
  * Is the pit wall between the car in flight `car` and the car `o`, for a flight that ends in `time` seconds? Then `o`
  * cannot be under it, wherever the flight would end "on paper": a car in flight is kept on its side of the wall like
- * any other. That is so when one of them is in the pit lane and the other on the track, the car in flight is
- * alongside the wall, and `o` is alongside it too, by more than their lengths from both of its ends, now and when the
- * flight ends. In the pit entry and exit no wall stands: a car in flight there can end on either side (it becomes a car
- * of the pit lane in the air when it crosses into the entry), and every car counts. Without a track: every car counts.
+ * any other. That is so when the car in flight is on one side of the wall and `o` on the other, the car in flight is
+ * alongside the wall (or will be, see flightSide), and `o` is alongside it too, by more than their lengths from both
+ * of its ends, now and when the flight ends. In the pit entry and exit no wall stands: a car in flight there can end on
+ * either side (it becomes a car of the pit lane in the air when it crosses into the entry), and every car counts,
+ * unless it is sure to reach the wall on a known side. Without a track: every car counts.
+ * @param side  the side of the wall the car in flight is on when it lands (flightSide): true in the pit lane, false on
+ *              the track, null when it is not alongside the wall then or cannot be told
  */
-function pitWallBetween(car, o, time) {
-  if (!course || car.inPit === o.inPit) return false;
-  const pit = course.pit, own = relativeS(course, car.s);
-  if (own < pit.wallStartS || own > pit.wallEndS) return false;
+function pitWallBetween(car, o, time, side) {
+  if (!course || side === null || side === o.inPit) return false;
+  const pit = course.pit;
   const now = relativeS(course, o.s), then = now + o.speed * time;
   const room = car.params.halfLength + o.params.halfLength + COLLISION_TUNING.flightClearance;
   return Math.min(now, then) >= pit.wallStartS + room && Math.max(now, then) <= pit.wallEndS - room;
 }
+
+const landing = { index: 0, s: 0, d: 0 };
+
+/**
+ * On which side of the pit wall is the car in flight when it comes down at (lx, lz)? Alongside the wall now: the side it
+ * is marked on (the wall keeps it there). Still before the wall (in the 60 m of the pit entry, or before it) and coming
+ * down alongside it: the side is the one it will be on as it reaches the start of the wall, where the race marks it
+ * (car-physics.js, collideBoundaries). A flight goes in a straight line (its sideways drift grows with the distance it
+ * travels), so its offset there lies on the line from where it is to where it lands. Told only when that is clear of
+ * the line of the wall by flightWallSideMargin, and of the barrier on the other side; null otherwise (every car counts,
+ * as before). Elsewhere: null.
+ */
+function flightSide(car, lx, lz) {
+  if (!course) return null;
+  const pit = course.pit, own = relativeS(course, car.s);
+  if (own >= pit.wallStartS && own <= pit.wallEndS) return car.inPit;
+  if (own > pit.wallStartS) return null;
+  // (the search looks near a hint: the sample where it comes down, from its distance along the track here)
+  const n = course.n, k = car.segIndex;
+  const hint = k < 0 ? -1 : (((k + Math.round(((lx - car.x) * course.tx[k] + (lz - car.z) * course.tz[k]) / course.ds)) % n) + n) % n;
+  locateOnTrack(course, lx, lz, hint, landing);
+  const down = own + relativeS(course, landing.s - car.s);
+  if (down < pit.wallStartS || down > pit.wallEndS) return null;
+  const d = car.d + (landing.d - car.d) * (pit.wallStartS - own) / Math.max(1e-6, down - own);
+  const dp = d * pit.side, margin = COLLISION_TUNING.flightWallSideMargin;
+  if (Math.abs(dp - pit.wallD) < margin) return null;
+  const L = course.length, i = Math.floor((((pit.wallStartS % L) + L) % L) / course.ds) % course.n;
+  const far = (pit.side > 0 ? course.barrierL[i] : course.barrierR[i]) - car.params.halfWidth;
+  if (-dp > far - margin) return null;
+  return dp > pit.wallD;
+}
+/**
+ * How far sideways will the pit wall move the car in flight that comes down at (lx, lz), when it reaches the start of
+ * the wall in the air, or within `reach` metres of rolling after it has come down? A car that reaches the nose of the
+ * wall with its body across the line of the wall is moved at once, in one step, to the side it is marked on
+ * (car-physics.js, collideBoundaries: by up to its half-width plus half the wall, about 1.2 m), and a car further from
+ * the line is kept off it: the place where it comes down is then not the place where it ends. Returns the change of its
+ * offset (metres, in the direction of d), 0 when the wall does not move it (alongside the wall already, the wall keeps
+ * it on its side all along, in the air too: the place where it is is where it ends).
+ */
+function wallShift(car, lx, lz, reach) {
+  if (!course) return 0;
+  const pit = course.pit, own = relativeS(course, car.s);
+  if (own >= pit.wallStartS || own + Math.hypot(lx - car.x, lz - car.z) + reach + 5 < pit.wallStartS) return 0;
+  const n = course.n, k = car.segIndex;
+  const hint = k < 0 ? -1 : (((k + Math.round(((lx - car.x) * course.tx[k] + (lz - car.z) * course.tz[k]) / course.ds)) % n) + n) % n;
+  locateOnTrack(course, lx, lz, hint, landing);
+  const down = own + relativeS(course, landing.s - car.s);
+  if (down + reach < pit.wallStartS || down > pit.wallEndS) return 0;
+  // its offset where it reaches the start of the wall: on its straight path in the air (as flightSide), or where it came
+  // down when it is on the ground by then; it is marked on the side of the line it is on there
+  const d = down > pit.wallStartS ? car.d + (landing.d - car.d) * (pit.wallStartS - own) / Math.max(1e-6, down - own) : landing.d;
+  const half = pit.wallThickness / 2 + car.params.halfWidth, lp = landing.d * pit.side;
+  const to = d * pit.side > pit.wallD ? Math.max(lp, pit.wallD + half) : Math.min(lp, pit.wallD - half);
+  wallRoll = Math.max(0, pit.wallStartS - down);
+  return (to - lp) * pit.side;
+}
+let wallRoll = 0;                          // (wallShift: metres it still rolls on the ground, after it has come down, before the wall moves it)
+
 let touched = new Uint8Array(32);         // per car: its body touched another car in this step
 let apart = new Int16Array(256);          // pairs of cars close to each other whose bodies did not touch
 
@@ -3625,10 +3765,11 @@ function flightPlan(car, other, cars, baseTime, maxTime, decel, aside) {
       if (Math.abs(free) < room) shift = (free > 0 || (free === 0 && side >= 0) ? room : -room) - free;
     }
     const lx = car.x + ux * reach - uz * shift, lz = car.z + uz * reach + ux * shift;
+    const wallSide = flightSide(car, lx, lz);
     let clear = true;
     for (let i = 0; i < cars.length && clear; i++) {
       const o = cars[i];
-      if (o === car || o.removed || pitWallBetween(car, o, time)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
+      if (o === car || o.removed || pitWallBetween(car, o, time, wallSide)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
       let dx, dz, margin = T.flightClearance * 0.5;
       if (o.state === CAR_STATE.AIRBORNE) { placeOfFlight(o, time, spot); dx = spot[0] - lx; dz = spot[1] - lz; margin += T.flightClearance; }   // (less sure: more room)
       else { worldVelocity(o, vb); dx = o.x + vb[0] * time - lx; dz = o.z + vb[1] * time - lz; }
@@ -3739,6 +3880,14 @@ function holdLanding(car, cars, dt, track, emit) {
   const ahead = Math.max(1, Math.ceil(left / dt - 1e-6)) * dt;
   const travel = speed > 0 ? Math.max(0, speed * ahead - 0.5 * decel * ahead * ahead) : Math.min(0, speed * ahead + 0.5 * decel * ahead * ahead);
   const lx = car.x + ux * travel, lz = car.z + uz * travel;
+  // and where it ends if the pit wall moves it as it reaches the start of the wall (wallShift): there too, the place must
+  // be free (the wall does not look at the cars it moves it into)
+  const shift = wallShift(car, lx, lz, Math.max(0, natural) * T.flightHoldTime);
+  // (when it comes down before the wall, it is moved where it reaches the start of the wall, a little later: that place,
+  // at that time)
+  const si = landing.index, roll = shift ? wallRoll : 0;
+  const sx = shift ? lx + course.nx[si] * shift + ux * roll : lx, sz = shift ? lz + course.nz[si] * shift + uz * roll : lz;
+  const late = ahead + roll / Math.max(1, natural);
   // not past the car that threw it up yet, though still gaining on it
   let wait = false;
   const other = car.launchOther >= 0 ? cars[car.launchOther] : null;
@@ -3750,9 +3899,10 @@ function holdLanding(car, cars, dt, track, emit) {
   }
   // the cars under it now, or where it will land (it only starts coming down once nothing is below), and how fast they go along its line
   let below = 0;
+  const wallSide = flightSide(car, lx, lz);
   for (let i = 0; i < cars.length; i++) {
     const o = cars[i];
-    if (o === car || o.removed || pitWallBetween(car, o, ahead)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
+    if (o === car || o.removed || pitWallBetween(car, o, ahead, wallSide)) continue;   // (every car that is drawn, unless the pit wall is between them: also one waiting to be put back, or in the pit entry)
     // another car in flight: the one that took off first goes first, and does not look at the other (if each of two
     // cars waiting over each other let the other go, on the speed the other had a step before, the two would chase each
     // other's speed down without end). The later one gets clear of it as of any car.
@@ -3765,6 +3915,10 @@ function holdLanding(car, cars, dt, track, emit) {
     if (!under) {
       const dx = o.x + vb[0] * ahead - lx, dz = o.z + vb[1] * ahead - lz;
       under = dx * dx + dz * dz <= 30 && boxOverlap(car, o, dx, dz, T.flightClearance * 0.5) > 0;
+      if (!under && shift) {
+        const ex = o.x + vb[0] * late - sx, ez = o.z + vb[1] * late - sz;
+        under = ex * ex + ez * ez <= 30 && boxOverlap(car, o, ex, ez, T.flightClearance * 0.5) > 0;
+      }
     }
     if (!under) continue;
     // its speed along the line of the car in flight, and how far the car in flight still has to gain on it to be past it
@@ -3877,19 +4031,23 @@ function standsClear(car, cars) {
 /**
  * Last resort of a flight whose landing has waited flightWaitMax in all: the car is taken out of the air and put
  * back on the track, stationary, on the nearest free place behind where it is (its own line first, then the middle
- * of the road, then either side), as a car that has left the road is (same protection, same event). Always done:
- * returns true.
+ * of the road, then either side; a car of the pit lane, alongside the wall, across the whole width of the lane), as a
+ * car that has left the road is (same protection, same event). Always done: returns true.
  */
 function putBack(car, cars, track, emit) {
   if (track) {
     const pit = track.pit, s0 = car.s, d0 = car.d, room = Math.max(0, track.halfWidth - car.params.halfWidth - 0.5);
     const own = clamp(d0, -room, room), lane = car.inPit;
+    // (the lane between the wall and the garages, for the centre of the car: lines about a metre apart)
+    const wallSide = pit.wallD + pit.wallThickness / 2 + car.params.halfWidth + 0.1, garageSide = pit.outerD - car.params.halfWidth - 0.1;
+    const laneLines = Math.max(2, Math.round(garageSide - wallSide) + 1);
     for (let k = 0; k < 160; k++) {
       // a car of the pit lane stays in the pit lane for as long as the place is alongside the pit wall (its own line,
-      // then the line of the lane); otherwise, and for any other car, a place on the track
+      // then the line of the lane, then lines a metre apart across the whole width of the lane, from the wall to the
+      // garages); otherwise, and for any other car, a place on the track
       const rel = relativeS(track, s0 - k * 1.5), inLane = lane && rel >= pit.wallStartS && rel <= pit.wallEndS;
-      for (let i = 0; i < (inLane ? 2 : 4); i++) {
-        placeCar(car, track, s0 - k * 1.5, inLane ? (i === 0 ? d0 : pit.side * pit.laneD) : i === 0 ? own : i === 1 ? 0 : i === 2 ? room * 0.6 : -room * 0.6);
+      for (let i = 0; i < (inLane ? 2 + laneLines : 4); i++) {
+        placeCar(car, track, s0 - k * 1.5, inLane ? (i === 0 ? d0 : i === 1 ? pit.side * pit.laneD : pit.side * (wallSide + (i - 2) * (garageSide - wallSide) / (laneLines - 1))) : i === 0 ? own : i === 1 ? 0 : i === 2 ? room * 0.6 : -room * 0.6);
         // (it is further back than it was: its distance covered in the race goes back by as much)
         if (standsClear(car, cars)) { putBackOnTrack(car, track, car.s, car.d, emit); car.inPit = inLane; car.progress -= k * 1.5; return true; }
       }
@@ -4487,7 +4645,9 @@ function updateAiController(ai, car, race, dt) {
   const pit = track.pit;
   const rel = relativeS(track, car.s);
   decidePitStop(ai, car, race, rel);
-  if (race.rules.pitStops && (car.wantsPit || car.inPit)) {
+  // (a car in the pit lane, alongside the wall, follows it whatever the rules: one put back there, or come down there
+  // after a flight. Without pit stops a car only nudged into the pit entry, before the wall, goes back to the track)
+  if ((race.rules.pitStops && (car.wantsPit || car.inPit)) || (car.inPit && rel >= pit.wallStartS)) {
     const edgeD = pit.side * (hw - 1.7), laneD = pit.side * pit.laneD;
     const relLook = rel + look * 0.8;
     if (car.wantsPit && !car.inPit && rel > pit.entryS - 230 && rel < pit.entryS) {
@@ -4643,6 +4803,121 @@ function pointsForPosition(position) {
 
 __modules["src/gameplay/rules.js"] = { POINTS_TABLE, FASTEST_LAP_POINT, RACE_DISTANCES, DISTANCE_ORDER, ATTRITION_SCALES, RULE_PRESETS, resolveRules, pointsForPosition };
 })();
+// ---- src/vehicles/steering-variants.js
+(function () {
+// Steering variants. b3 is what the options menu gives the players by default since December 2026 (DIRECTION:
+// DÉRAPAGE, see PLAYER_STEERING below and docs/specifications/derapage.md); b1 and b2 stay experimental.
+//
+// The validated driving is variant `a`: the steering goes to its stop at a constant rate (0.22 s)
+// and stays there for as long as the key is held; at speed that stop asks for 1.22 times the grip
+// available (overSteerAllowance, car-spec.js). Nothing here changes it.
+//
+// A player found that holding a steering key should end up turning the wheel further, tightening
+// the turn and possibly sliding the car, as on the reference footage where the driver's hands go
+// through three positions on each side and reach the last one only after the key has been held
+// for a while (docs/specifications/held-steering.md). The variants below are ways of doing that,
+// to be tried side by side with `a` (launch options #steering=b1 ... and #steerlab=b1 ..., the
+// steering bench: core/steering-bench.js). They
+// apply to the cars driven by a player only; computer-driven cars always use `a`.
+//
+// One mechanism, in two phases, entirely described by numbers (nothing is drawn at random, the
+// simulation step is fixed: the result does not depend on the display rate):
+//   phase 1  the steering goes to its stop as today. At speed the stop is where the front wheels
+//            ask for `phase1Allowance` times the grip available.
+//   phase 2  while the request stays at full lock (at least `holdThreshold` of the travel: a key,
+//            a d-pad, a stick or a mouse pushed to the end), after `phase2Delay` seconds the wheels
+//            turn further, up to `phase2Allowance` times the grip, at `phase2Rate` per second
+//            (1 = the whole of phase 2 in one second). Released, it comes back at `phase2Return`.
+// Speed and grip are taken into account by construction: the extra angle is a share of the angle
+// the grip allows at that speed (it vanishes at low speed, where the lock is the mechanical one,
+// and it is smaller on a slippery surface). Road curvature: with `curvatureGain`, phase 2 builds
+// up faster in a bend that asks for more than the car can give (v^2 x curvature / grip).
+// What the extra angle does is the existing slip mechanism (the yaw stays capped by the grip, the
+// excess scrubs speed off and makes the tyres squeal, mark and smoke), plus, with `driftGain`, a
+// slide of the rear: the car turns in faster than its path, its nose pointing inside the turn.
+// With `spinAngle`, a slide angle beyond that value ends in a spin.
+
+const STEERING_REFERENCE = 'a';
+
+/**
+ * What the options menu offers the players (settings.steering): 'drift', the default since the player asked for a
+ * sharper turn with a slide and arms that turn the wheel further (December 2026), is variant b3; 'classic' is the
+ * reference. The Race itself keeps the reference when it is given nothing (tests, benches, replays): the choice is
+ * made by the game flow, for the cars the players drive. Computer-driven cars always keep the reference.
+ */
+const PLAYER_STEERING = { drift: 'b3', classic: STEERING_REFERENCE };
+const PLAYER_STEERING_DEFAULT = 'drift';
+/** The variant name for a setting of the options menu; an unknown setting gives the default. */
+function playerSteering(setting) {
+  return PLAYER_STEERING[setting] ?? PLAYER_STEERING[PLAYER_STEERING_DEFAULT];
+}
+
+const STEERING_VARIANTS = {
+  /** The validated driving. */
+  a: null,
+  /**
+   * B1 - two stages, never more lock than today. Phase 1 stops where the front wheels ask for
+   * 85 % of the grip (no scrub, a turn a little wider than today's); holding the key winds on the
+   * rest, up to today's full lock (1.22). Timing after the reference footage: the last position of
+   * the hands appears 0.5 to 1 s after the first movement.
+   */
+  b1: { id: 'b1', holdThreshold: 0.95, phase1Allowance: 0.85, phase2Allowance: 1.22, phase2Delay: 0.15, phase2Rate: 1.25, phase2Return: 6,
+    curvatureGain: 0, driftGain: 0, driftSlipCap: 1, driftResponse: 8, driftRecovery: 1, spinAngle: 0 },
+  /**
+   * B2 - phase 1 is today's steering, unchanged; holding the key then winds on more lock than the
+   * grip can use, up to twice the grip (a slip of about 1: the tyres go through the three existing
+   * stages, squeal at 0.22, marks at 0.55, smoke at 0.85). The car scrubs speed off and its line
+   * tightens as it slows down. No slide of the rear, no spin.
+   */
+  b2: { id: 'b2', holdThreshold: 0.95, phase1Allowance: 1.22, phase2Allowance: 2, phase2Delay: 0.3, phase2Rate: 1, phase2Return: 5,
+    curvatureGain: 0, driftGain: 0, driftSlipCap: 1, driftResponse: 8, driftRecovery: 1, spinAngle: 0 },
+  /**
+   * B3 - as B2, further (2.5 times the grip: a slip of 1.5, where the existing scrub is capped) and
+   * with a slide of the rear: the nose turns inside the bend and the line tightens beyond what the
+   * grip alone gives, at the price of speed; phase 2 builds up faster in a bend too tight for the
+   * speed, and insisting ends in a spin (slide angle beyond 0.3 rad, 17 degrees).
+   */
+  b3: { id: 'b3', holdThreshold: 0.95, phase1Allowance: 1.22, phase2Allowance: 2.5, phase2Delay: 0.3, phase2Rate: 0.8, phase2Return: 4,
+    curvatureGain: 0.5, driftGain: 0.5, driftSlipCap: 1, driftResponse: 6, driftRecovery: 0.45, spinAngle: 0.3 },
+};
+
+/** Bounds accepted for a parameter given by hand (launch option, console): [lowest, highest]. */
+const STEERING_PARAMETER_RANGES = {
+  holdThreshold: [0.5, 1], phase1Allowance: [0.5, 3], phase2Allowance: [0.5, 4], phase2Delay: [0, 3], phase2Rate: [0.1, 10], phase2Return: [0.5, 20],
+  curvatureGain: [0, 3], driftGain: [0, 2], driftSlipCap: [0.1, 3], driftResponse: [0.5, 20], driftRecovery: [0, 1], spinAngle: [0, 1.2],
+};
+
+/**
+ * The variant of that name: an object, null for the reference, undefined for an unknown name.
+ * `overrides` ({ phase2Delay: 0.5, ... }, numbers or numeric strings) gives a copy of the variant
+ * with those parameters changed, each kept within STEERING_PARAMETER_RANGES; unknown names and
+ * values that are not numbers are ignored. The reference has no parameters: it stays null.
+ */
+function steeringVariant(name, overrides) {
+  const key = String(name ?? STEERING_REFERENCE).toLowerCase();
+  if (!Object.prototype.hasOwnProperty.call(STEERING_VARIANTS, key)) return undefined;
+  const base = STEERING_VARIANTS[key];
+  if (!base || !overrides) return base;
+  let custom = null;
+  for (const param in STEERING_PARAMETER_RANGES) {
+    if (overrides[param] === undefined || overrides[param] === null || overrides[param] === '') continue;
+    const value = Number(overrides[param]), [lo, hi] = STEERING_PARAMETER_RANGES[param];
+    if (!Number.isFinite(value)) continue;
+    if (!custom) custom = { ...base, custom: true };
+    custom[param] = Math.max(lo, Math.min(hi, value));
+  }
+  if (custom && custom.phase2Allowance < custom.phase1Allowance) custom.phase2Allowance = custom.phase1Allowance;   // phase 2 never takes lock away
+  return custom || base;
+}
+
+/** What a race is given: a variant object as it is, a name looked up; anything else (unset, unknown, the reference) is null. */
+function resolveSteering(value) {
+  if (value && typeof value === 'object') return value;
+  return steeringVariant(value) || null;
+}
+
+__modules["src/vehicles/steering-variants.js"] = { STEERING_REFERENCE, PLAYER_STEERING, PLAYER_STEERING_DEFAULT, playerSteering, STEERING_VARIANTS, STEERING_PARAMETER_RANGES, steeringVariant, resolveSteering };
+})();
 // ---- src/gameplay/race.js
 (function () {
 // A race session: owns the cars, runs the fixed-step simulation, start procedure, timing,
@@ -4659,6 +4934,7 @@ const { DIFFICULTY_LEVELS, makeAiSkill } = __modules["src/ai/driver-profiles.js"
 const { createAiController, updateAiController } = __modules["src/ai/driver-ai.js"];
 const { buildSpeedProfile } = __modules["src/ai/speed-profile.js"];
 const { resolveRules } = __modules["src/gameplay/rules.js"];
+const { resolveSteering, steeringVariant } = __modules["src/vehicles/steering-variants.js"];
 
 const RACE_PHASE = { COUNTDOWN: 'countdown', RACING: 'racing', FINISHED: 'finished' };
 const SIM_HZ = 120;
@@ -4719,6 +4995,8 @@ class Race {
       car.isHuman = !!entry.human;
       car.playerIndex = entry.human ? entry.playerIndex ?? 0 : -1;
       car.autoDrive = !!entry.autoDrive;
+      // (experimental steering variants are for the cars a player drives; unset, or for any other car: the validated driving)
+      car.steering = car.isHuman && !car.autoDrive ? resolveSteering(config.steering) : null;
       car.teamIndex = entry.driver.team;
       const skill = makeAiSkill(entry.driver, car.isHuman ? DIFFICULTY_LEVELS.expert : this.difficulty);
       const setup = sanitizeSetup(entry.setup);
@@ -4741,6 +5019,17 @@ class Race {
     this.humanCount = this.cars.filter((c) => c.isHuman).length;
     const reference = deriveCarParams(BASE_CAR_SPEC, null, this.profile, null);
     this.speedProfile = buildSpeedProfile(this.track, reference, this.difficulty.brakeUsage);
+  }
+
+  /**
+   * EXPERIMENTAL: change the steering variant of the players' cars (vehicles/steering-variants.js):
+   * a name, or a variant object (a hand-tuned copy). False, and nothing changed, for an unknown name.
+   */
+  setSteeringVariant(variant) {
+    const resolved = variant && typeof variant === 'object' ? variant : steeringVariant(variant);
+    if (resolved === undefined) return false;
+    for (const car of this.cars) if (car.isHuman && !car.autoDrive) { car.steering = resolved; car.steerHold = 0; car.steerExtra = 0; car.steerShown = 0; car.driftYaw = 0; }
+    return true;
   }
 
   /** Feed one player's controls (called by the input layer before each step). */
@@ -12608,7 +12897,32 @@ const CIRCUITS = [
   },
 ];
 
-const BY_ID = new Map(CIRCUITS.map((c) => [c.id, c]));
+/**
+ * Development circuits: not part of any season, never listed in the menus, reachable only through a
+ * launch option (see core/steering-bench.js).
+ * `banc-direction`: a flat test track for the steering. After a long straight, seven bends of
+ * different radii, six to the right and one to the left (the fourth). Measured on the built track:
+ * 72, 135, 208, 100, 158, 259 and 311 m, turning by 90, 52, 91, 95, 98, 79 and 45 degrees.
+ * `banc-reference`: the two long turns of the passage of the reference footage studied for the held
+ * steering (a right-hand turn of about 128 degrees entered at 318 km/h, then a left-hand turn of
+ * 67 degrees taken at 215 km/h). The footage shows neither the controls nor the shape of the road:
+ * these bends are the path of the validated car driven with the keys the hands of the footage
+ * suggest, at the speed its display shows, a hypothesis (fitted by
+ * work/scripts/reference-passage-track.mjs --fit: the car then stays within 3 m of the centre
+ * line); the three other corners only close the loop.
+ */
+const DEV_CIRCUITS = [
+  {
+    id: 'banc-direction', name: 'Banc de direction', region: 'Piste d\'essai', theme: 'plains', pitSide: -1, width: 14, laps: 3,
+    corners: [[1100, 0, 60], [1100, 500, 120], [650, 850, 200], [350, 450, 90], [-100, 850, 150], [-400, 400, 250], [0, 0, 300]],
+  },
+  {
+    id: 'banc-reference', name: 'Banc du passage de référence', region: 'Piste d\'essai', theme: 'plains', pitSide: -1, width: 14, laps: 3,
+    corners: [[310.4, 0, 159.9], [380.3, 203.6, 157], [261.6, 355.7, 136.9], [477.1, 744.3, 120], [-1000, 744.3, 150], [-1000, 0, 150]],
+  },
+];
+
+const BY_ID = new Map([...CIRCUITS, ...DEV_CIRCUITS].map((c) => [c.id, c]));
 
 function getCircuit(id) {
   const def = BY_ID.get(id);
@@ -12620,7 +12934,7 @@ function seasonOf(circuitId) {
   return SEASONS.find((s) => s.circuits.includes(circuitId)) || null;
 }
 
-__modules["src/tracks/track-catalog.js"] = { SEASONS, CIRCUITS, getCircuit, seasonOf };
+__modules["src/tracks/track-catalog.js"] = { SEASONS, CIRCUITS, DEV_CIRCUITS, getCircuit, seasonOf };
 })();
 // ---- src/multiplayer/split-screen.js
 (function () {
@@ -12757,7 +13071,7 @@ class GameApp {
       this.renderer.setTrackAttributes(buildTrackAttributes(track, MAX_TRACK_SAMPLES));
       this.art.loadTheme(track, this.palette, layout);
     }
-    this.race = new Race({ ...config, track });
+    this.race = new Race({ steering: this.steeringVariant, ...config, track });      // (steeringVariant: experimental launch option, undefined otherwise)
     this.viewTargets = config.views && config.views.length ? config.views.slice(0, 2) : [0];
     this.viewCount = this.viewTargets.length;
     const colors = shaderColors(this.palette);
@@ -12835,6 +13149,7 @@ class GameApp {
     const race = this.race;
     if (this.input) this.input.apply(race, this);
     if (this.lab) this.lab.beforeStep();          // development test bench (collision-lab.js): absent in normal play
+    if (this.steerLab) this.steerLab.beforeStep();   // development steering bench (steering-bench.js): absent in normal play
     race.step(SIM_DT);
     for (let i = 0; i < race.eventCount; i++) this.dispatch(race.events[i]);
     race.eventCount = 0;
@@ -12902,6 +13217,104 @@ class GameApp {
 
 __modules["src/core/game-app.js"] = { GameApp };
 })();
+// ---- src/rendering/compositing/driver-arms.js
+(function () {
+// Arms of the driver in the cockpit view: where the hands, wrists and elbows are drawn for a given turn
+// of the steering wheel. Pure geometry, no drawing (cockpit-layer.js draws; tests/unit/driver-arms.test.mjs
+// checks it).
+//
+// The wheel used to be one drawing with the hands and forearms painted on it, turned as a whole: the
+// elbows went round with the rim, and beyond about 54 degrees the forearms came out of the side of the
+// cockpit. Now the wheel turns alone and each arm is drawn on its own: the gloved hand stays clamped
+// on the rim and turns with it, the elbow stays near the body (it follows the turn only a little, as
+// the shoulders do), and the forearm is stretched between the two. Past a quarter turn the hand that
+// rises goes over the top of the wheel and its forearm crosses in front of the rim and the hub, the
+// arm-over-arm of a driver who has wound on all the lock he can (genre reference: the third hand
+// position of the footage studied in docs/specifications/derapage.md).
+//
+// Every length is in units of the wheel drawing (the canvas is STEERING_CANVAS wide, the wheel centre
+// at its middle), so the compositor only has to scale, rotate and flatten.
+
+/** Width of the wheel drawing in its own units (STEERING.size of cockpit-art.js). */
+const STEERING_CANVAS = 800;
+const S = STEERING_CANVAS;
+/** Radius at which the hands grip the rim (middle of the rim, plus the thickness of the glove). */
+const GRIP_RADIUS = S * 0.452 - (S * 0.074) / 2 + S * 0.012;
+/** Where each hand grips the rim when the wheel is straight (canvas angle, y down): ten to two. */
+const HAND_BASE = { left: Math.PI * 1.16, right: -Math.PI * 0.16 };
+/** Elbows, from the wheel centre, wheel straight (they were at the same place in the single drawing). */
+const ELBOW = { left: [-S * 0.35, S * 1.3], right: [S * 0.35, S * 1.3] };
+/** Share of the turn of the wheel that the elbows follow (shoulders and body leaning into the turn). */
+const ELBOW_FOLLOW = 0.22;
+/** ... and no further than this (radians): the body does not go on leaning once the arms cross. */
+const ELBOW_TURN_MAX = 0.3;
+/** How far the hand on the inside of the turn follows the rim (radians): the validated full lock, 54 degrees. */
+const TRAILING_TRAVEL = 0.95;
+/** The wrist, from the grip point of the LEFT hand painted at angle PI: along the rim (up = -y) and outward. */
+const WRIST_OFFSET = [-S * 0.03, S * 0.1];          // (paintHand: P(-0.1 S, 0.03 S) with the tangent up and the outward normal to the left)
+
+function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
+
+/**
+ * Pose of both arms for a wheel turned by `angle` radians (canvas sense: positive turns the top of the wheel
+ * to the right, as car.steer > 0 does). Returns, in wheel units from the wheel centre, before the flattening
+ * of the wheel: for each arm the grip point, the turn to give the glove drawing (painted for the left hand at
+ * angle PI, mirrored for the right hand), the wrist and the elbow; and `order`, the arm drawn first and last:
+ * the hand that rises over the top of the wheel is drawn last, so that its forearm crosses in front.
+ */
+function armPose(angle, out = { left: {}, right: {}, order: ['right', 'left'] }) {
+  const lead = angle >= 0 ? 'left' : 'right';
+  for (const side of ['left', 'right']) {
+    // the hand on the inside of the turn goes down with the rim up to the validated full lock, then lets the rim
+    // slide in its grip (it would otherwise end under the wheel, the forearm folded); the leading hand goes all the way
+    const travel = side === lead ? angle : Math.max(-TRAILING_TRAVEL, Math.min(TRAILING_TRAVEL, angle));
+    const base = HAND_BASE[side], a = base + travel, arm = out[side];
+    arm.grip = [Math.cos(a) * GRIP_RADIUS, Math.sin(a) * GRIP_RADIUS];
+    arm.mirror = side === 'right';
+    // the glove is painted for a hand at angle PI (left) or 0 (right, mirrored): it is turned by what separates
+    arm.turn = a - (side === 'left' ? Math.PI : 0);
+    const wo = side === 'left' ? WRIST_OFFSET : [-WRIST_OFFSET[0], WRIST_OFFSET[1]];
+    const w = rot(wo[0], wo[1], arm.turn);
+    arm.wrist = [arm.grip[0] + w[0], arm.grip[1] + w[1]];
+    const e = rot(ELBOW[side][0], ELBOW[side][1], Math.max(-ELBOW_TURN_MAX, Math.min(ELBOW_TURN_MAX, angle * ELBOW_FOLLOW)));
+    arm.elbow = e;
+    arm.crossed = false;
+  }
+  // the hand on the outside of the turn goes up and over: drawn last, its forearm over the other arm
+  out.order[0] = lead === 'left' ? 'right' : 'left'; out.order[1] = lead;
+  // crossed: the leading hand has gone past the top of the wheel (its forearm then lies across the hub)
+  const leadArm = out[lead];
+  leadArm.crossed = lead === 'left' ? leadArm.grip[0] > 0 : leadArm.grip[0] < 0;
+  return out;
+}
+
+/**
+ * Turn of the drawn steering wheel, in radians, for a car. The validated steering: 0.95 rad (54 degrees) at full
+ * lock, as before. A held-steering variant (car.steering set): `shown` is the steering really applied as a
+ * multiple of the reference full lock (car.steerShown, 1 at the stop of phase 1); beyond 1 the wheel keeps
+ * turning, `WHEEL_EXTRA` radians per unit of extra lock, up to WHEEL_MAX. The drawing never turns the wheel
+ * further without the simulation applying more lock.
+ */
+const WHEEL_FULL = 0.95;
+const WHEEL_EXTRA = 1.05;
+const WHEEL_MAX = 2.2;            // 126 degrees: the arms crossed, the leading hand past the top of the wheel
+function wheelTurn(shown) {
+  const a = Math.abs(shown);
+  const turn = a <= 1 ? a * WHEEL_FULL : WHEEL_FULL + (a - 1) * WHEEL_EXTRA;
+  return Math.sign(shown) * Math.min(turn, WHEEL_MAX);
+}
+
+/**
+ * The turn of the drawn wheel for a car held by its driver (not spinning): wheelTurn of the steering really applied
+ * while a held-steering variant drives the car normally, the validated 0.95 x steer otherwise -- and always in the
+ * states where the car is not driven (flight, wreck, reset...), where only car.steer is up to date.
+ */
+function drawnWheelTurn(car, driving) {
+  return car.steering && driving ? wheelTurn(car.steerShown) : car.steer * WHEEL_FULL;
+}
+
+__modules["src/rendering/compositing/driver-arms.js"] = { STEERING_CANVAS, GRIP_RADIUS, HAND_BASE, ELBOW, ELBOW_FOLLOW, ELBOW_TURN_MAX, TRAILING_TRAVEL, WRIST_OFFSET, armPose, WHEEL_FULL, WHEEL_EXTRA, WHEEL_MAX, wheelTurn, drawnWheelTurn };
+})();
 // ---- src/art/cockpits/cockpit-art.js
 (function () {
 // Cockpit drawings. What the driver sees of the car is drawn by the same illustrator as the
@@ -12919,6 +13332,7 @@ const { buildCarModel, buildFrontWheelModel, CAR_DIMENSIONS, TREAD_PHASES, STREA
 const { drawCar } = __modules["src/art/vehicles/car-illustrator.js"];
 const { LINE, brushStroke, brushCurve, closedCurve } = __modules["src/art/styles/ink.js"];
 const { drawText } = __modules["src/art/styles/lettering.js"];
+const { armPose, STEERING_CANVAS } = __modules["src/rendering/compositing/driver-arms.js"];
 const { shadeHex, lightHex, mixHex } = __modules["src/art/palettes/palettes.js"];
 
 const COCKPIT_REF_WIDTH = 2560;
@@ -12928,6 +13342,19 @@ const MAX_DRAWN_STEER = 0.26;           // radians at the first / last frame
 const WHEEL_VARIANTS = TREAD_PHASES + STREAK_PHASES + FAST_PHASES; // rolling phases, the phases of the rows of dashes "at speed", then those of the tyre turning very fast
 const DIAL = { x: 0, y: 700, r: 92, minAngle: -2.2, maxAngle: 2.2, maxRpm: 14000 };
 const STEERING = { x: 0, y: 872, size: 800, squash: 0.9, extra: 0.55 };   // extra: canvas height added below the wheel for the sleeves
+/** Glove drawing: a square around the grip point, in wheel units. */
+const GLOVE_CANVAS = 280;
+/**
+ * Sleeve drawing, in wheel units: the forearm along x, from the wrist (wristX, height / 2) to the elbow, `length`
+ * being its length with the wheel straight (so that the straight wheel shows the arms exactly as they were painted
+ * on the single drawing); margins for the ink and the round ends.
+ */
+const SLEEVE = (() => {
+  const pose = armPose(0).left;
+  const length = Math.hypot(pose.elbow[0] - pose.wrist[0], pose.elbow[1] - pose.wrist[1]);
+  const wristX = 24;
+  return { length, wristX, width: Math.ceil(length + wristX * 2), height: Math.ceil(STEERING_CANVAS * 0.26) };
+})();
 /**
  * Left mirror as the driver sees it (centre and size in the units of the cockpit drawing); the
  * right one is its reflection. It is the projection of the mirror of the car model from the
@@ -13061,21 +13488,33 @@ function paintNeedle(ctx, w, h) {
   ctx.fillStyle = '#565866'; ctx.beginPath(); ctx.arc(cx - 2, py - 2, 3, 0, Math.PI * 2); ctx.fill();
 }
 
-/** One gloved hand gripping the rim at angle `a` (canvas angle), with cuff and sleeve. */
+/**
+ * One gloved hand gripping the rim at angle `a` (canvas angle), with cuff and sleeve, the elbow at
+ * (c +- 0.35 S, c + 1.3 S): the arms of the single wheel drawing. In the race the wheel is drawn
+ * without them and each arm is assembled from paintSleeve and paintGlove (driver-arms.js).
+ */
 function paintHand(ctx, c, rimMid, a, S, glove, suit) {
   const ux = Math.cos(a), uy = Math.sin(a);
-  let tx = -uy, ty = ux;
-  if (ty > 0) { tx = -tx; ty = -ty; }                       // tangent pointing up the rim
   const hx = c + ux * (rimMid + S * 0.012), hy = c + uy * (rimMid + S * 0.012);
-  const P = (along, out) => [hx + tx * along + ux * out, hy + ty * along + uy * out];
-  const gloveShade = shadeHex(glove, 0.4), gloveLight = lightHex(glove, 0.3), suitShade = shadeHex(suit, 0.3);
+  const side = ux < 0 ? -1 : 1;
+  const tangent = handTangent(a);
+  const wrist = [hx + tangent[0] * (-S * 0.1) + ux * S * 0.03, hy + tangent[1] * (-S * 0.1) + uy * S * 0.03];
+  paintSleeve(ctx, wrist, [c + side * S * 0.35, c + S * 1.3], S, suit);
+  paintGlove(ctx, hx, hy, a, S, glove);
+}
+
+/** Tangent of the rim at canvas angle `a`, pointing up the rim (the direction of the fingers' side of a hand). */
+function handTangent(a) {
+  let tx = -Math.sin(a), ty = Math.cos(a);
+  if (ty > 0) { tx = -tx; ty = -ty; }
+  return [tx, ty];
+}
+
+/** Forearm: a sleeve that swells from the wrist toward the elbow, with its seam and folds. */
+function paintSleeve(ctx, wrist, elbow, S, suit) {
+  const suitShade = shadeHex(suit, 0.3);
   const shape = (pts, tension = 0.7) => { ctx.beginPath(); closedCurve(ctx, pts, tension); };
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-
-  // ---- forearm: a sleeve that swells toward the elbow, running out of the lower corner of the drawing
-  const side = ux < 0 ? -1 : 1;
-  const wrist = P(-S * 0.1, S * 0.03);
-  const elbow = [c + side * S * 0.35, c + S * 1.3];        // (kept inside the width of the drawing, or its edge would slice the arm)
   const ax = elbow[0] - wrist[0], ay = elbow[1] - wrist[1];
   const al = Math.hypot(ax, ay) || 1;
   const nx = -ay / al, ny = ax / al;                        // across the arm
@@ -13092,6 +13531,16 @@ function paintHand(ctx, c, rimMid, a, S, glove, suit) {
   for (const [t, w0, w1, bend] of [[0.07, -0.05, 0.02, 0.03], [0.15, -0.066, -0.005, 0.035], [0.26, 0.068, 0.012, -0.03], [0.62, -0.096, -0.03, 0.04], [0.74, 0.094, 0.03, -0.04], [0.86, -0.104, -0.045, 0.035]]) {
     brushCurve(ctx, [A(t, w0), A(t + bend, (w0 + w1) / 2), A(t + bend * 0.4, w1)], 2.8, { color: INK, taperStart: 0.05, taperEnd: 0.7 });
   }
+}
+
+/** Gloved hand clamped on the rim at canvas angle `a`, (hx, hy) the grip point: gauntlet, back, fingers, thumb. */
+function paintGlove(ctx, hx, hy, a, S, glove) {
+  const ux = Math.cos(a), uy = Math.sin(a);
+  const [tx, ty] = handTangent(a);
+  const P = (along, out) => [hx + tx * along + ux * out, hy + ty * along + uy * out];
+  const gloveShade = shadeHex(glove, 0.4), gloveLight = lightHex(glove, 0.3);
+  const shape = (pts, tension = 0.7) => { ctx.beginPath(); closedCurve(ctx, pts, tension); };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
   // ---- gauntlet: the long cuff of the glove over the end of the sleeve, closed by a strap
   const cuff = [P(-S * 0.135, -S * 0.052), P(-S * 0.14, S * 0.02), P(-S * 0.132, S * 0.094), P(-S * 0.07, S * 0.086), P(-S * 0.062, S * 0.02), P(-S * 0.068, -S * 0.044)];
@@ -13215,7 +13664,7 @@ function defineCockpitArt(art, players) {
   const probe = { eye, focal, cx: 0, cy: 0 };
   const nearParts = (name) => name === 'tub' || name === 'suspension.left' || name === 'exhaust';
   const farParts = (name) => name === 'frontwing.main' || name === 'frontwing.flap.left' || name === 'frontwing.endplate.left' || name === 'frontwing.pylons';
-  const layout = { near: [], far: [], wheels: [], steering: [], steeringFree: [], dial: null, needle: null };
+  const layout = { near: [], far: [], wheels: [], steeringFree: [], glove: [], sleeve: [], dial: null, needle: null };
 
   const nearBounds = drawCar(null, null, model, probe, { measure: true, include: nearParts });
   nearBounds.minY = Math.min(nearBounds.minY, MIRROR.y - MIRROR.h / 2 - 6); nearBounds.maxY = BOTTOM_LIMIT;
@@ -13232,10 +13681,15 @@ function defineCockpitArt(art, players) {
     art.defineStatic(`cockpit.far.${p}`, farCrop.w, farCrop.h, (ctx) => {
       drawCar(ctx, null, model, camera(farCrop), { livery, ink: COCKPIT_INK * 0.8, shadow: false, include: farParts });
     }, { ox: farCrop.x, oy: farCrop.y });
-    art.defineStatic(`cockpit.steering.${p}`, STEERING.size, Math.round(STEERING.size * (1 + STEERING.extra)), (ctx, w) => paintSteeringWheel(ctx, w, player.glove, player.suit, player.colors[2]));
-    // the same wheel let go of: shown while the car slides out of control
+    // the wheel alone; the arms are drawn over it, each one from a sleeve and a glove (driver-arms.js), so that the
+    // hands stay on the rim and the elbows near the body however far the wheel turns
     art.defineStatic(`cockpit.steeringfree.${p}`, STEERING.size, Math.round(STEERING.size * (1 + STEERING.extra)), (ctx, w) => paintSteeringWheel(ctx, w, player.glove, player.suit, player.colors[2], false));
-    layout.near.push(`cockpit.near.${p}`); layout.far.push(`cockpit.far.${p}`); layout.steering.push(`cockpit.steering.${p}`); layout.steeringFree.push(`cockpit.steeringfree.${p}`);
+    // the left glove clamped on the rim at angle PI, its grip point at the centre (mirrored for the right hand)
+    art.defineStatic(`cockpit.glove.${p}`, GLOVE_CANVAS, GLOVE_CANVAS, (ctx) => paintGlove(ctx, GLOVE_CANVAS / 2, GLOVE_CANVAS / 2, Math.PI, STEERING_CANVAS, player.glove));
+    // the forearm lying along x, wrist at x = 0 and elbow at x = SLEEVE.length (stretched between the two in the race)
+    art.defineStatic(`cockpit.sleeve.${p}`, SLEEVE.width, SLEEVE.height, (ctx) => paintSleeve(ctx, [SLEEVE.wristX, SLEEVE.height / 2], [SLEEVE.wristX + SLEEVE.length, SLEEVE.height / 2], STEERING_CANVAS, player.suit));
+    layout.near.push(`cockpit.near.${p}`); layout.far.push(`cockpit.far.${p}`); layout.steeringFree.push(`cockpit.steeringfree.${p}`);
+    layout.glove.push(`cockpit.glove.${p}`); layout.sleeve.push(`cockpit.sleeve.${p}`);
   });
 
   // front-left wheel: steering frames x rolling variants, all sharing one crop so frames register
@@ -13280,7 +13734,7 @@ function playerCockpitColors(colors) {
   return { colors, glove: mixHex(colors[2], '#d5302a', 0.0), suit: lightHex(colors[0], 0.1) };
 }
 
-__modules["src/art/cockpits/cockpit-art.js"] = { COCKPIT_REF_WIDTH, COCKPIT_REF_FOCAL, STEER_FRAMES, MAX_DRAWN_STEER, WHEEL_VARIANTS, DIAL, STEERING, MIRROR, placeMirror, defineCockpitArt, playerCockpitColors };
+__modules["src/art/cockpits/cockpit-art.js"] = { COCKPIT_REF_WIDTH, COCKPIT_REF_FOCAL, STEER_FRAMES, MAX_DRAWN_STEER, WHEEL_VARIANTS, DIAL, STEERING, GLOVE_CANVAS, SLEEVE, MIRROR, placeMirror, defineCockpitArt, playerCockpitColors };
 })();
 // ---- src/rendering/compositing/cockpit-layer.js
 (function () {
@@ -13291,7 +13745,8 @@ __modules["src/art/cockpits/cockpit-art.js"] = { COCKPIT_REF_WIDTH, COCKPIT_REF_
 const { VIEW_CONFIG } = __modules["src/core/config.js"];
 const { clamp, mod } = __modules["src/core/math.js"];
 const { CAMERA } = __modules["src/rendering/compositing/race-view.js"];
-const { COCKPIT_REF_FOCAL, STEER_FRAMES, MAX_DRAWN_STEER, DIAL, STEERING, MIRROR } = __modules["src/art/cockpits/cockpit-art.js"];
+const { COCKPIT_REF_FOCAL, STEER_FRAMES, MAX_DRAWN_STEER, DIAL, STEERING, MIRROR, GLOVE_CANVAS, SLEEVE } = __modules["src/art/cockpits/cockpit-art.js"];
+const { armPose, drawnWheelTurn } = __modules["src/rendering/compositing/driver-arms.js"];
 const { CAR_DIMENSIONS, TREAD_MARKS, TREAD_PHASES, STREAK_PHASES, FAST_PHASES } = __modules["src/art/vehicles/car-model.js"];
 const { BASE_CAR_SPEC } = __modules["src/vehicles/car-spec.js"];
 const { QUAD_MODE } = __modules["src/rendering/drawing/quad-batch.js"];
@@ -13434,8 +13889,10 @@ class CockpitLayer {
     this.art = art;
     this.near = layout.near.map((id) => art.sprite(id));
     this.far = layout.far.map((id) => art.sprite(id));
-    this.steering = layout.steering.map((id) => art.sprite(id));
     this.steeringFree = layout.steeringFree.map((id) => art.sprite(id));
+    this.glove = layout.glove.map((id) => art.sprite(id));
+    this.sleeve = layout.sleeve.map((id) => art.sprite(id));
+    this.pose = armPose(0);
     this.wheels = layout.wheels.map((row) => row.map((id) => art.sprite(id)));
     this.dial = art.sprite(layout.dial);
     this.needle = art.sprite(layout.needle);
@@ -13533,7 +13990,9 @@ class CockpitLayer {
 
     // front wheels: steering frame and rolling variant
     const lock = BASE_CAR_SPEC.steerLock * (0.45 + 0.55 / (1 + Math.abs(car.speed) / 28));
-    const frame = steerFrame(car.steer, lock);
+    // (experimental steering variants: the drawings follow the steering really applied, which can go beyond
+    // the reference full lock while a key is held; the last drawing is then kept for that extra)
+    const frame = car.steering && car.state === CAR_STATE.RACING ? steerFrame(clamp(car.steerShown, -2, 2), lock) : steerFrame(car.steer, lock);   // (up to the validated full lock: the same drawing as the validated steering; beyond, toward the last one)
     // streaks cycle with the distance travelled, not with the images drawn: same motion at any display rate
     const vi = view.index, travelled = car.odometer - this.lastOdometer[vi];
     if (Number.isFinite(travelled) && Math.abs(travelled) < 30) this.streakTurn[vi] = advanceStreak(this.streakTurn[vi], travelled, car.speed);
@@ -13571,11 +14030,12 @@ class CockpitLayer {
       this.text.drawBuffer(quads, 'b', buf, dx, dy + 63 * k, 30 * k, 1, 0.82, 0.2, 1, 0.5);
     }
 
-    // steering wheel with the hands, rotated then flattened (the wheel is tilted toward the driver)
+    // steering wheel, rotated then flattened (the wheel is tilted toward the driver), then the arms over it
     // out of control (spin or slide): the driver has let go of the wheel, which turns on its own
     const loose = car.state === CAR_STATE.SPIN;
-    const sp = loose ? this.steeringFree[p] : this.steering[p];
-    const angle = loose ? Math.sin(car.clock * 9) * 0.5 : car.steer * 0.95;
+    const sp = this.steeringFree[p];
+    // (held-steering variants: the wheel goes on turning while the simulation winds on extra lock, never further)
+    const angle = loose ? Math.sin(car.clock * 9) * 0.5 : drawnWheelTurn(car, car.state === CAR_STATE.RACING || car.state === CAR_STATE.RETIRED);
     const s = STEERING.size * k * 0.5;
     const cx = ox + STEERING.x * k + view.shakeX * 0.4, cy = oy + STEERING.y * k + view.shakeY * 0.6;
     const co = Math.cos(angle), si = Math.sin(angle), q = STEERING.squash;
@@ -13584,6 +14044,39 @@ class CockpitLayer {
       cx + (-s * co + s * si), cy + (-s * si - s * co) * q, 1, cx + (s * co + s * si), cy + (s * si - s * co) * q, 1,
       cx + (-s * co - yb * si), cy + (-s * si + yb * co) * q, 1, cx + (s * co - yb * si), cy + (s * si + yb * co) * q, 1,
       sp.u0, sp.v0, sp.u1, sp.v1, sp.layer, QUAD_MODE.SPRITE, am[0], am[1], am[2], 1, 0);
+    if (!loose) this.drawArms(quads, p, angle, cx, cy, k, q, am);
+  }
+
+  /**
+   * The driver's arms for a wheel turned by `angle` (driver-arms.js): for each arm the sleeve stretched from the
+   * elbow to the wrist, then the glove on the rim, turned with it. Wheel units are scaled by k and flattened like
+   * the wheel (q); the hand that rises over the top of the wheel is drawn last, its forearm across the rim.
+   */
+  drawArms(quads, p, angle, cx, cy, k, q, am) {
+    const pose = armPose(angle, this.pose);
+    const sl = this.sleeve[p], gl = this.glove[p];
+    const X = (pt) => cx + pt[0] * k, Y = (pt) => cy + pt[1] * k * q;
+    for (const side of pose.order) {
+      const arm = pose[side];
+      // sleeve: x of the drawing along wrist -> elbow, its y across (+y to the left of that direction, as painted)
+      const wx = X(arm.wrist), wy = Y(arm.wrist), ex = X(arm.elbow), ey = Y(arm.elbow);
+      let ux = ex - wx, uy = ey - wy;
+      const len = Math.hypot(ux, uy) || 1;
+      ux /= len; uy /= len;
+      const nx = -uy, ny = ux;
+      const stretch = len / (SLEEVE.length * k);                 // the drawing's own length maps onto the actual one
+      const back = SLEEVE.wristX * k * stretch, front = (SLEEVE.width - SLEEVE.wristX) * k * stretch, half = (SLEEVE.height / 2) * k;
+      const x0 = wx - ux * back, y0 = wy - uy * back, x1 = wx + ux * front, y1 = wy + uy * front;
+      quads.quad(x0 - nx * half, y0 - ny * half, 1, x1 - nx * half, y1 - ny * half, 1, x0 + nx * half, y0 + ny * half, 1, x1 + nx * half, y1 + ny * half, 1,
+        sl.u0, sl.v0, sl.u1, sl.v1, sl.layer, QUAD_MODE.SPRITE, am[0], am[1], am[2], 1, 0);
+      // glove: its square turned by arm.turn around the grip point (mirrored for the right hand), then flattened
+      const g = GLOVE_CANVAS / 2, c = Math.cos(arm.turn), si = Math.sin(arm.turn);
+      const corner = (dx, dy) => { const rx = dx * c - dy * si, ry = dx * si + dy * c; return [cx + (arm.grip[0] + rx) * k, cy + (arm.grip[1] + ry) * k * q]; };
+      const m = arm.mirror ? -1 : 1;                              // (mirror: the drawing's left edge goes to the right)
+      const a0 = corner(-g * m, -g), a1 = corner(g * m, -g), a2 = corner(-g * m, g), a3 = corner(g * m, g);
+      quads.quad(a0[0], a0[1], 1, a1[0], a1[1], 1, a2[0], a2[1], 1, a3[0], a3[1], 1,
+        gl.u0, gl.v0, gl.u1, gl.v1, gl.layer, QUAD_MODE.SPRITE, am[0], am[1], am[2], 1, 0);
+    }
   }
 }
 
@@ -13748,6 +14241,7 @@ const FR = {
   // options
   'options.language': 'LANGUE', 'options.language.fr': 'FRANÇAIS', 'options.language.en': 'ENGLISH',
   'options.split': 'ÉCRAN PARTAGÉ', 'options.split.horizontal': 'HAUT / BAS', 'options.split.vertical': 'GAUCHE / DROITE',
+  'options.steering': 'DIRECTION', 'options.steering.drift': 'DÉRAPAGE', 'options.steering.classic': 'CLASSIQUE',
   'options.quality': 'QUALITÉ', 'options.quality.low': 'BASSE', 'options.quality.medium': 'MOYENNE', 'options.quality.high': 'HAUTE',
   'options.volume.master': 'VOLUME GÉNÉRAL', 'options.volume.engine': 'MOTEURS', 'options.volume.effects': 'EFFETS SONORES', 'options.volume.ambience': 'AMBIANCE',
   'options.effects': 'EFFETS GRAPHIQUES', 'options.controls': 'COMMANDES', 'options.on': 'OUI', 'options.off': 'NON',
@@ -13779,6 +14273,7 @@ const FR = {
   'menu.back.desc': 'REVENIR À LA PAGE PRÉCÉDENTE.',
   'options.language.desc': 'LANGUE DES TEXTES DU JEU.',
   'options.split.desc': 'DISPOSITION DES DEUX VUES EN DUEL : L\'UNE AU-DESSUS DE L\'AUTRE OU CÔTE À CÔTE.',
+  'options.steering.desc': 'DÉRAPAGE : TENEZ LA DIRECTION À FOND, LE VOLANT TOURNE ENCORE, LES BRAS SE CROISENT, LA VOITURE GLISSE ET RESSERRE SON VIRAGE EN PERDANT DE LA VITESSE. INSISTEZ TROP ET C\'EST LE TÊTE-À-QUEUE. CLASSIQUE : LA DIRECTION D\'AVANT, SANS GLISSADE.',
   'options.quality.desc': 'DÉTAIL DES DÉCORS ET LISSAGE DE L\'IMAGE. LE LISSAGE S\'APPLIQUE APRÈS RECHARGEMENT DE LA PAGE.',
   'options.volume.master.desc': 'VOLUME D\'ENSEMBLE DU JEU.', 'options.volume.engine.desc': 'VOLUME DES MOTEURS, LE VÔTRE ET CEUX DES CONCURRENTS.',
   'options.volume.effects.desc': 'VOLUME DES PNEUS, DES CHOCS ET DES SIGNAUX.', 'options.volume.ambience.desc': 'VOLUME DE LA FOULE ET DU VENT.',
@@ -13808,6 +14303,14 @@ const FR = {
   'lab.case.wheel': '1 · roue contre roue, sans décollage', 'lab.case.hop': '2 · saut récupérable (roue contre roue)', 'lab.case.crash': '3 · accident violent (E3)',
   'lab.case.board': '4 · panneau de bord de piste (E5)', 'lab.case.bump': '5 · tamponnages', 'lab.case.body': '6 · nez contre roue arrière : pas de saut', 'lab.case.under': '7 · saut, une troisième voiture reste sous la voiture en vol',
   'lab.keys': 'Touches 1 à 7 : choisir un cas · Entrée : rejouer · C : changer de caméra',
+  'steerlab.title': 'BANC DE DIRECTION (DÉVELOPPEMENT)', 'steerlab.yours': 'à vous de conduire', 'steerlab.stopped': 'arrêté', 'steerlab.custom': 'réglages modifiés',
+  'steerlab.variant.a': 'A · conduite validée', 'steerlab.variant.b1': 'B1 · EXPÉRIMENTAL, braquage en deux temps sans demander plus d\'adhérence',
+  'steerlab.variant.b2': 'B2 · EXPÉRIMENTAL, surbraquage : les pneus frottent, la voiture ralentit et resserre', 'steerlab.variant.b3': 'B3 · EXPÉRIMENTAL, surbraquage avec glissade de l\'arrière',
+  'steerlab.keys': 'Touches 1 à 4 : A, B1, B2, B3 · 5 : démonstration · 6 : passage de référence · Entrée : repartir · C : caméra',
+  'steerlab.passage': 'passage de la vidéo de référence : appuis supposés d\'après les mains, entrée à {kmh} km/h', 'steerlab.passageDone': 'passage de référence terminé, à vous de conduire',
+  'steerlab.demo': 'démonstration : virage {bend} à {side} (rayon {radius} m), abordé à {kmh} km/h, direction maintenue {seconds} s', 'steerlab.demoDone': 'démonstration terminée (virage {bend})',
+  'steerlab.decimal': ',', 'steerlab.right': 'droite', 'steerlab.left': 'gauche',
+  'steerlab.figures': 'maintien {hold} s · braquage ×{applied} · phase 2 : {phase2} % · glissade {slide}° · frottement des pneus {slip} · {kmh} km/h',
 };
 
 __modules["src/localization/fr.js"] = { FR };
@@ -13838,6 +14341,7 @@ const EN = {
   'setup.length': 'LENGTH', 'setup.record': 'RECORD',
   'options.language': 'LANGUAGE', 'options.language.fr': 'FRANÇAIS', 'options.language.en': 'ENGLISH',
   'options.split': 'SPLIT SCREEN', 'options.split.horizontal': 'TOP / BOTTOM', 'options.split.vertical': 'LEFT / RIGHT',
+  'options.steering': 'STEERING', 'options.steering.drift': 'DRIFT', 'options.steering.classic': 'CLASSIC',
   'options.quality': 'QUALITY', 'options.quality.low': 'LOW', 'options.quality.medium': 'MEDIUM', 'options.quality.high': 'HIGH',
   'options.volume.master': 'MASTER VOLUME', 'options.volume.engine': 'ENGINES', 'options.volume.effects': 'SOUND EFFECTS', 'options.volume.ambience': 'AMBIENCE',
   'options.effects': 'VISUAL EFFECTS', 'options.controls': 'CONTROLS', 'options.on': 'ON', 'options.off': 'OFF',
@@ -13867,6 +14371,7 @@ const EN = {
   'menu.back.desc': 'BACK TO THE PREVIOUS PAGE.',
   'options.language.desc': 'LANGUAGE OF THE GAME TEXTS.',
   'options.split.desc': 'LAYOUT OF THE TWO VIEWS IN A DUEL: ONE ABOVE THE OTHER OR SIDE BY SIDE.',
+  'options.steering.desc': 'DRIFT: HOLD THE STEERING AT FULL LOCK, THE WHEEL KEEPS TURNING, THE ARMS CROSS, THE CAR SLIDES AND TIGHTENS ITS TURN AS IT LOSES SPEED. INSIST TOO LONG AND IT SPINS. CLASSIC: THE EARLIER STEERING, WITHOUT A SLIDE.',
   'options.quality.desc': 'SCENERY DETAIL AND IMAGE SMOOTHING. SMOOTHING APPLIES AFTER THE PAGE IS RELOADED.',
   'options.volume.master.desc': 'OVERALL VOLUME OF THE GAME.', 'options.volume.engine.desc': 'VOLUME OF THE ENGINES, YOURS AND YOUR RIVALS\'.',
   'options.volume.effects.desc': 'VOLUME OF TYRES, IMPACTS AND SIGNALS.', 'options.volume.ambience.desc': 'VOLUME OF THE CROWD AND THE WIND.',
@@ -13896,6 +14401,14 @@ const EN = {
   'lab.case.wheel': '1 · wheel to wheel, no flight', 'lab.case.hop': '2 · recoverable hop (wheel on wheel)', 'lab.case.crash': '3 · hard accident (E3)',
   'lab.case.board': '4 · roadside board (E5)', 'lab.case.bump': '5 · rear-end bumps', 'lab.case.body': '6 · nose against rear wheel: no hop', 'lab.case.under': '7 · hop, a third car stays under the car in flight',
   'lab.keys': 'Keys 1 to 7: choose a case · Enter: replay · C: change camera',
+  'steerlab.title': 'STEERING BENCH (DEVELOPMENT)', 'steerlab.yours': 'your turn to drive', 'steerlab.stopped': 'stopped', 'steerlab.custom': 'modified settings',
+  'steerlab.variant.a': 'A · validated driving', 'steerlab.variant.b1': 'B1 · EXPERIMENTAL, two-stage steering asking for no more grip',
+  'steerlab.variant.b2': 'B2 · EXPERIMENTAL, extra lock: the tyres scrub, the car slows down and tightens its line', 'steerlab.variant.b3': 'B3 · EXPERIMENTAL, extra lock with a slide of the rear',
+  'steerlab.keys': 'Keys 1 to 4: A, B1, B2, B3 · 5: demonstration · 6: reference passage · Enter: start again · C: camera',
+  'steerlab.passage': 'passage of the reference footage: keys assumed from the hands, entered at {kmh} km/h', 'steerlab.passageDone': 'reference passage over, your turn to drive',
+  'steerlab.demo': 'demonstration: bend {bend} to the {side} (radius {radius} m), entered at {kmh} km/h, steering held for {seconds} s', 'steerlab.demoDone': 'demonstration over (bend {bend})',
+  'steerlab.decimal': '.', 'steerlab.right': 'right', 'steerlab.left': 'left',
+  'steerlab.figures': 'held {hold} s · lock ×{applied} · phase 2: {phase2} % · slide {slide}° · tyre scrub {slip} · {kmh} km/h',
 };
 
 __modules["src/localization/en.js"] = { EN };
@@ -14852,6 +15365,7 @@ function defaultSave() {
   return {
     settings: {
       language: 'fr', quality: 'high', split: 'horizontal',
+      steering: 'drift',          // 'drift': held steering with a slide (vehicles/steering-variants.js, PLAYER_STEERING); 'classic': the steering validated before it
       audio: { enabled: true, master: 0.8, engine: 0.8, effects: 0.8, ambience: 0.6 },
       effects: { ...DEFAULT_EFFECTS },
       controls: cloneControls(DEFAULT_CONTROLS),
@@ -17812,6 +18326,7 @@ const { t, setLanguage, LANGUAGE_ORDER } = __modules["src/localization/i18n.js"]
 const { PagePainter, formatTime } = __modules["src/ui/pages.js"];
 const { CIRCUITS, SEASONS, getCircuit } = __modules["src/tracks/track-catalog.js"];
 const { DIFFICULTY_ORDER } = __modules["src/ai/driver-profiles.js"];
+const { playerSteering } = __modules["src/vehicles/steering-variants.js"];
 const { TYRE_ORDER, WING_LEVELS } = __modules["src/vehicles/car-spec.js"];
 const { DEFAULT_EFFECTS, QUALITY_PRESETS } = __modules["src/core/config.js"];
 const { ACTIONS, DEVICES, DEFAULT_CONTROLS, cloneControls, keyName } = __modules["src/input/bindings.js"];
@@ -18007,6 +18522,7 @@ class GameFlow {
       items: [
         { label: t('options.language'), desc: () => this.describe('options.language'), value: () => t(`options.language.${s.language}`), adjust: (d) => { s.language = cycle(LANGUAGE_ORDER, s.language, d); setLanguage(s.language); this.rebuildStack(); } },
         { label: t('options.split'), desc: () => this.describe('options.split'), value: () => t(`options.split.${s.split}`), adjust: () => { s.split = s.split === 'horizontal' ? 'vertical' : 'horizontal'; } },
+        { label: t('options.steering'), desc: () => this.describe('options.steering'), value: () => t(`options.steering.${s.steering}`), adjust: () => { s.steering = s.steering === 'classic' ? 'drift' : 'classic'; } },
         { label: t('options.quality'), desc: () => this.describe('options.quality'), value: () => t(`options.quality.${s.quality}`), adjust: (d) => { s.quality = cycle(['low', 'medium', 'high'], s.quality, d); } },
         volume('master'), volume('engine'), volume('effects'), volume('ambience'),
         { label: t('options.effects'), desc: () => this.describe('options.effects'), value: () => '>', accept: () => this.push(this.effectsMenu()) },
@@ -18085,7 +18601,9 @@ class GameFlow {
     const app = this.app, config = this.pending;
     this.pending = null;
     this.lastConfig = config;
-    const race = app.startRace(config);
+    // steering of the players' cars: a launch option (#steering=...) wins over the setting of the options menu
+    const steering = app.steeringVariant !== undefined ? app.steeringVariant : playerSteering(this.settings.steering);
+    const race = app.startRace({ ...config, steering });
     if (this.session.bind) this.session.bind(race);
     this.state = 'race'; this.endTimer = 0; this.dirty = true;
     app.hud.visible = true;
@@ -18624,6 +19142,322 @@ function attachLabControls(lab, t) {
 
 __modules["src/core/collision-lab.js"] = { LAB_SCENARIOS, LAB_ALIASES, CollisionLab, attachLabControls };
 })();
+// ---- src/core/steering-bench.js
+(function () {
+// Steering bench — a DEVELOPMENT tool, never reachable from the menus of the game.
+// It is switched on by a launch option only (index.html#steerlab=a, b1, b2 or b3, see main.js) and
+// lets a person compare, on the same road, the validated steering (A) with the experimental
+// two-phase variants (B1, B2, B3: vehicles/steering-variants.js). The road is a development
+// circuit of its own (banc-direction, tracks/track-catalog.js): six bends of about 70 to 260 m of
+// radius, in both directions, and a last fast curve.
+//
+// Two uses:
+//   - driving: the player drives alone on the bench and changes the variant at any moment (keys 1
+//     to 4); a line of figures shows what the steering is doing (hold time, lock applied, phase 2,
+//     slide angle, tyre slip, speed);
+//   - demonstration (key 5, and the recording scripts): a measured manoeuvre, the same for every
+//     variant. The car arrives straight at a chosen share of the speed the grip allows in a bend,
+//     then full lock is held for a few seconds from the entry of the bend, the throttle left where
+//     it held the speed. Only the controls are scripted (HeldSteeringRun below, also used by the
+//     measurement script work/scripts/held-steering.mjs): what the car does is the game;
+//   - the passage of the reference footage (key 6): a second development circuit (banc-reference)
+//     shaped on the two long turns of that passage, driven with the keys the hands of the footage
+//     suggest (REFERENCE_PASSAGE below, a hypothesis), then handed to the player.
+
+const { SIM_DT } = __modules["src/gameplay/race.js"];
+const { CAR_STATE, placeCar, steeringLock } = __modules["src/physics/car-physics.js"];
+const { gripLimit, cornerSpeed } = __modules["src/vehicles/car-spec.js"];
+const { STEERING_REFERENCE, steeringVariant } = __modules["src/vehicles/steering-variants.js"];
+
+const BENCH_CIRCUIT = 'banc-direction';
+/** Keys of the bench: the variant each one selects. */
+const BENCH_VARIANT_KEYS = { Digit1: 'a', Digit2: 'b1', Digit3: 'b2', Digit4: 'b3' };
+/**
+ * Demonstrations, in the order key 5 goes through them: the bend (1 = the first after the line),
+ * the entry speed as a share of the speed the grip allows there, the seconds of full lock.
+ */
+const BENCH_DEMOS = [
+  { bend: 4, share: 1, seconds: 3 },
+  { bend: 3, share: 1, seconds: 3 },
+  { bend: 1, share: 0.85, seconds: 3 },
+  { bend: 5, share: 1.15, seconds: 3 },
+];
+/**
+ * The passage of the reference footage studied for the held steering (1:47.8 to 1:56.4 of the 1991
+ * recording): a long right-hand turn entered at 318 km/h, then a left-hand turn taken at 215 km/h.
+ * `keys` is a HYPOTHESIS on the controls, which the footage does not show: [from, to, side] in
+ * seconds from the first movement of the hands, a key being taken as down while the hands are at
+ * their second position or beyond and not coming back (docs/specifications/held-steering.md).
+ * `speeds` is what the display of the footage shows; the pedals that follow it here are a
+ * hypothesis too (the footage does not tell braking from the cost of steering).
+ * The development circuit `banc-reference` is fitted on what the validated car does with these
+ * keys (work/scripts/reference-passage-track.mjs); the first key goes down `firstKeyAfterBendStart`
+ * metres after the start of its first bend.
+ */
+const REFERENCE_PASSAGE = {
+  circuit: 'banc-reference', videoStart: 107.76, kmh: 318, seconds: 8.9, lead: 70, firstKeyAfterBendStart: -2,
+  keys: [[0, 2.36, 1], [2.72, 2.96, 1], [3.16, 4.8, 1], [5.28, 7.48, -1], [8.16, 8.36, 1]],
+  // the speed read on the steering-wheel display of the footage, [seconds from the first movement, km/h]
+  // (hidden by the driver's arm between 3.8 and 4.8 s and between 5.9 and 7.5 s: the last reading is kept)
+  speeds: [[0.44, 317], [0.56, 312], [0.68, 305], [0.8, 300], [0.92, 295], [1.04, 285], [1.16, 275], [1.28, 272], [1.4, 267], [1.52, 262], [1.64, 260], [2.24, 262], [2.36, 271],
+    [2.6, 272], [2.72, 275], [2.96, 277], [3.2, 274], [3.32, 266], [3.44, 264], [4.84, 264], [5, 265], [5.16, 262], [5.28, 255], [5.4, 247], [5.56, 235], [5.72, 218], [5.8, 215],
+    [7.52, 215], [7.88, 222], [8.12, 229], [8.36, 230], [8.48, 240], [8.72, 243], [8.84, 244]],
+};
+const KMH = 3.6, DEG = 180 / Math.PI;
+const clamp = (v, lo, hi) => Math.max(lo, Math.min(hi, v));
+const round = (v, digits) => +v.toFixed(digits);
+
+/** The bends of a track, in order: where each one starts and ends (m), its mean curvature, radius, side (+1 right, -1 left) and angle (degrees). */
+function trackBends(track, straighterThan = 1 / 1500) {
+  const bends = [];
+  for (let i = 0; i < track.n;) {
+    if (Math.abs(track.kappa[i]) <= straighterThan) { i++; continue; }
+    let j = i, sum = 0;
+    while (j < track.n && Math.abs(track.kappa[j]) > straighterThan) { sum += track.kappa[j]; j++; }
+    const kappa = sum / (j - i);
+    bends.push({ number: bends.length + 1, sFrom: i * track.ds, sTo: j * track.ds, kappa, radius: 1 / Math.abs(kappa), side: Math.sign(kappa), turnDeg: (j - i) * track.ds * Math.abs(kappa) * DEG });
+    i = j;
+  }
+  return bends;
+}
+
+/** What the steering of a car is doing at this instant (figures of the bench and of the measurements). */
+function steeringState(car) {
+  const v = Math.abs(car.speed), aMax = gripLimit(car.params, v, 1, 1), reference = steeringLock(car.params, v, aMax);
+  const applied = car.steering ? car.steerShown : car.steer;                      // multiple of the reference full lock
+  const angle = applied * reference;
+  return {
+    request: car.inSteer, steer: car.steer, hold: car.steerHold, phase2: car.steerExtra, applied, wheelDeg: angle * DEG, yawDegS: car.yawRate * DEG, kmh: v * KMH,
+    latG: Math.abs(car.accelLat) / 9.81, gripG: aMax / 9.81, askedShare: (v * v * Math.tan(Math.abs(angle))) / car.params.wheelbase / aMax,
+    slip: car.slip, slideDeg: Math.atan2(Math.abs(car.vLat), Math.max(1, v)) * DEG, d: car.d, state: car.state,
+  };
+}
+
+/**
+ * The measured manoeuvre: the car is placed at `s0` at `kmh`, driven straight (speed held) for `lead`
+ * metres, then full lock toward `side` (+1 right, -1 left) is held for `seconds`, the throttle frozen;
+ * the run goes on for `after` seconds with the steering released. Instead of one hold, `keys` gives
+ * a sequence of them ([[from, to, side], ...] in seconds from the first one); with `speeds`
+ * ([[seconds, km/h], ...], from the first key) the throttle and the brake follow that speed instead
+ * of being frozen. Call beforeStep()
+ * before every simulation step: it records what the previous step gave (60 samples a second, and
+ * the instants at which something first happens: `marks`), then sets the controls of the next one.
+ */
+class HeldSteeringRun {
+  constructor(race, car, { s0, d0 = 0, kmh, lead, side = 1, seconds, keys = null, speeds = null, after = 1, roadHalfWidth = race.track.halfWidth }) {
+    const v0 = kmh / KMH, tops = car.params.spec.gearTopSpeeds;
+    placeCar(car, race.track, s0, d0);
+    car.state = CAR_STATE.RACING; car.ghostTimer = 0; car.speed = v0;
+    car.gear = tops.findIndex((top) => v0 < top * 0.93) + 1 || tops.length;
+    this.keys = keys || [[0, seconds, side]];
+    this.speeds = speeds; this.brake = 0;
+    this.race = race; this.car = car; this.v0 = v0; this.lead = lead; this.side = this.keys[0][2]; this.seconds = this.keys[this.keys.length - 1][1]; this.after = after; this.roadHalfWidth = roadHalfWidth;
+    this.sStart = car.progress; this.throttle = 0.5; this.started = -1; this.tick = 0; this.request = 0;
+    this.samples = []; this.marks = {}; this.done = false;
+  }
+
+  /** Seconds since the key went down (negative before). */
+  get time() { return this.started < 0 ? -1 : (this.tick - this.started) * SIM_DT; }
+
+  beforeStep() {
+    const car = this.car;
+    if (this.started >= 0 && this.tick > this.started && !this.done) this.record();
+    if (this.started < 0 && car.progress - this.sStart >= this.lead) this.started = this.tick;
+    if (this.started < 0) this.throttle = clamp(this.throttle + (this.v0 - car.speed) * 0.02, 0, 1);      // holds the speed up to the turn-in point
+    const t = this.time;
+    const key = t >= 0 ? this.keys.find((k) => t >= k[0] - 1e-9 && t < k[1] - 1e-9) : null;
+    this.request = key ? key[2] : 0;
+    if (key) this.side = key[2];
+    if (t >= this.seconds + this.after || (this.started >= 0 && car.state !== CAR_STATE.RACING && car.state !== CAR_STATE.SPIN)) this.done = true;
+    if (t >= 0 && this.speeds) {
+      // follow the speed asked for at this instant (between two readings: a straight line)
+      const sp = this.speeds;
+      let target = sp[sp.length - 1][1];
+      if (t <= sp[0][0]) target = sp[0][1];
+      else for (let i = 1; i < sp.length; i++) if (t <= sp[i][0]) { target = sp[i - 1][1] + ((sp[i][1] - sp[i - 1][1]) * (t - sp[i - 1][0])) / (sp[i][0] - sp[i - 1][0]); break; }
+      const error = target / KMH - car.speed;                                     // m/s
+      this.brake = error < -0.4 ? clamp(-error * 0.35, 0, 1) : 0;
+      this.throttle = error < -0.4 ? 0 : clamp(0.6 + error * 0.5, 0, 1);
+    }
+    if (!this.done) this.race.setPlayerInput(car.playerIndex || 0, this.request, this.throttle, this.brake, 0, false, false);
+    this.tick++;
+  }
+
+  record() {
+    const car = this.car, t = round(this.time, 3), st = steeringState(car), marks = this.marks;
+    const mark = (name, test) => { if (marks[name] === undefined && test) marks[name] = t; };
+    mark('steeringAtItsStop', Math.abs(car.steer) >= 1);
+    mark('phase2Starts', car.steerExtra > 0);
+    mark('phase2Complete', car.steerExtra >= 1);
+    mark('tyresSqueal', car.slip > 0.22);
+    mark('tyreMarks', car.slip > 0.55);
+    mark('tyreSmoke', car.slip > 0.85);
+    mark('spin', car.state === CAR_STATE.SPIN);
+    if (marks.leavesTheRoad === undefined && Math.abs(car.d) > this.roadHalfWidth) { marks.leavesTheRoad = t; marks.leftOn = car.d * this.side > 0 ? 'inside' : 'outside'; }
+    if ((this.tick - this.started) % 2 === 0) {
+      this.samples.push({ t, request: this.request, steer: round(st.steer, 3), hold: round(st.hold, 3), phase2: round(st.phase2, 3), applied: round(st.applied, 3), wheelDeg: round(st.wheelDeg, 2),
+        yawDegS: round(st.yawDegS, 2), kmh: round(st.kmh, 1), latG: round(st.latG, 2), gripG: round(st.gripG, 2), askedShare: round(st.askedShare, 2), slip: round(st.slip, 2),
+        slideDeg: round(st.slideDeg, 2), d: round(st.d, 2), state: st.state });
+    }
+  }
+
+  /** Figures of the run while the key was held (up to the spin, if any). */
+  summary() {
+    const end = this.marks.spin ?? this.seconds;
+    const during = this.samples.filter((x) => x.t <= end);
+    if (!during.length) return null;
+    const nearest = (t) => during.reduce((best, x) => (Math.abs(x.t - t) < Math.abs(best.t - t) ? x : best), during[0]);
+    const plateau = Math.abs(nearest(Math.min(0.5, end)).yawDegS), turning = during.filter((x) => Math.abs(x.yawDegS) > 1);
+    const most = (f) => Math.max(...during.map(f));
+    return {
+      yawSteadyAfter: (during.find((x) => Math.abs(x.yawDegS) >= 0.95 * plateau) || during[0]).t, yawAtHalfSecond: round(plateau, 1), largestYaw: round(most((x) => Math.abs(x.yawDegS)), 1),
+      tightestRadiusM: turning.length ? round(Math.min(...turning.map((x) => (x.kmh / KMH) / (Math.abs(x.yawDegS) / DEG))), 1) : null,
+      kmhAtStart: during[0].kmh, kmhAtEnd: during[during.length - 1].kmh, largestAskedShare: round(most((x) => x.askedShare), 2), largestApplied: round(most((x) => Math.abs(x.applied)), 2),
+      largestSlip: round(most((x) => x.slip), 2), largestSlideDeg: round(most((x) => x.slideDeg), 2), largestLatG: round(most((x) => x.latG), 2),
+      headingTurnedDeg: round(during.reduce((sum, x) => sum + Math.abs(x.yawDegS) / 60, 0), 1), dAtEnd: during[during.length - 1].d,
+    };
+  }
+}
+
+/** The run of the reference passage on its circuit (REFERENCE_PASSAGE): where the car starts, at what speed, with which keys. */
+function passageManoeuvre(track) {
+  const P = REFERENCE_PASSAGE, first = trackBends(track)[0].sFrom + P.firstKeyAfterBendStart;
+  return { s0: first - P.lead, kmh: P.kmh, lead: P.lead, keys: P.keys, speeds: P.speeds, after: P.seconds - P.keys[P.keys.length - 1][1] };
+}
+
+/** The manoeuvre of a demonstration on a track: where the car starts, at what speed, toward which side. */
+function demoManoeuvre(track, params, demo) {
+  const bend = trackBends(track)[demo.bend - 1];
+  const limit = cornerSpeed(params, bend.kappa, 1), kmh = Math.min(300, limit * demo.share * KMH), lead = Math.max(40, (kmh / KMH) * 1.2);
+  return { bend, limitKmh: limit * KMH, kmh, lead, s0: bend.sFrom - lead, side: bend.side, seconds: demo.seconds };
+}
+
+class SteeringBench {
+  /**
+   * @param app        GameApp
+   * @param quickRace  function(options) that starts a race (main.js)
+   */
+  constructor(app, quickRace) {
+    this.app = app; this.quickRace = quickRace;
+    this.variant = STEERING_REFERENCE;       // name shown; `custom` holds a hand-tuned copy given at launch, if any
+    this.custom = null;
+    this.race = null; this.me = null; this.run = null; this.lastRun = null; this.demo = null; this.demoIndex = -1;
+    this.handOver = true;                      // false: after a demonstration nobody drives (recordings)
+    this.onChange = null;
+  }
+
+  get active() { return !!this.race && this.app.race === this.race; }
+
+  /** The variant object in use (null: the validated driving). */
+  get steering() { return this.custom && this.custom.id === this.variant ? this.custom : steeringVariant(this.variant) || null; }
+
+  /** Change the variant, at once, in the race under way. False for an unknown name. */
+  setVariant(name) {
+    const key = String(name || '').toLowerCase();
+    if (steeringVariant(key) === undefined) return false;
+    this.variant = key;
+    if (this.active) this.race.setSteeringVariant(this.steering || STEERING_REFERENCE);
+    if (this.onChange) this.onChange(this);
+    return true;
+  }
+
+  /**
+   * A fresh run on the bench, alone on the road, the start skipped. Without `demo` the car is handed
+   * to the player 330 m before the first bend, at 140 km/h; with one ({ bend, share, seconds }) the
+   * measured manoeuvre is played first; with { passage: true } the passage of the reference footage
+   * is played on its own circuit.
+   */
+  start({ variant = this.variant, demo = null, handOver = true } = {}) {
+    if (!this.setVariant(variant)) return false;
+    const passage = !!(demo && demo.passage);
+    const race = this.quickRace({ circuit: passage ? REFERENCE_PASSAGE.circuit : BENCH_CIRCUIT, opponents: 0, autoDrive: false, rules: 'arcade', laps: 9, seed: 1, steering: this.steering || STEERING_REFERENCE });
+    let guard = 0;
+    while (race.phase !== 'racing' && guard++ < 6000) { race.step(SIM_DT); race.eventCount = 0; }
+    const me = race.playerCars[0], track = race.track;
+    this.race = race; this.me = me; this.run = null; this.lastRun = null; this.demo = demo; this.handOver = handOver;
+    if (demo) {
+      this.run = new HeldSteeringRun(race, me, passage ? passageManoeuvre(track) : demoManoeuvre(track, me.params, demo));
+      this.lastRun = this.run;
+    } else {
+      const first = trackBends(track)[0], v = 140 / KMH, tops = me.params.spec.gearTopSpeeds;
+      placeCar(me, track, first.sFrom - 330, 0);
+      me.state = CAR_STATE.RACING; me.ghostTimer = 0; me.speed = v; me.gear = tops.findIndex((top) => v < top * 0.93) + 1 || tops.length;
+    }
+    if (this.onChange) this.onChange(this);
+    return true;
+  }
+
+  /** The next demonstration of the list (key 5). */
+  nextDemo() {
+    this.demoIndex = (this.demoIndex + 1) % BENCH_DEMOS.length;
+    return this.start({ demo: BENCH_DEMOS[this.demoIndex] });
+  }
+
+  /** The passage of the reference footage, with the variant selected (key 6). */
+  playPassage() { return this.start({ demo: { passage: true } }); }
+
+  /** What the steering is doing now, with the time and the key of the manoeuvre being played (null when none is). */
+  figures() {
+    if (!this.active) return null;
+    const run = this.run || this.lastRun;
+    return { ...steeringState(this.me), time: run ? run.time : null, key: this.run ? this.run.request : 0, playing: !!this.run };
+  }
+
+  /** Called before every simulation step, after the player's controls have been read. */
+  beforeStep() {
+    if (!this.active || !this.run) return;
+    this.run.beforeStep();
+    if (!this.run.done) return;
+    this.run = null;
+    if (!this.handOver) this.race.setPlayerInput(0, 0, 0, 0, 0, false, false);
+    if (this.onChange) this.onChange(this);
+  }
+
+  /** While a demonstration plays, or when nobody is meant to drive after it, the keyboard does not drive the car. */
+  get scripted() { return this.active && (!!this.run || (!!this.demo && !this.handOver)); }
+}
+
+/**
+ * Interactive use (index.html#steerlab=...): three lines above the picture and a few keys, bound
+ * only while this option is present. 1 to 4 choose the variant, Enter starts again, 5 plays the
+ * next demonstration, 6 the passage of the reference footage.
+ */
+function attachSteeringBenchControls(bench, t) {
+  const panel = document.createElement('div');
+  panel.style.cssText = 'position:fixed;left:50%;top:6px;transform:translateX(-50%);z-index:5;padding:5px 12px;border:2px solid #16161f;border-radius:4px;'
+    + 'background:#f4efe2;color:#16161f;font:600 13px/1.35 system-ui,sans-serif;text-align:center;pointer-events:none;max-width:94vw;white-space:pre-line';
+  document.body.appendChild(panel);
+  const fr = (v, digits) => v.toFixed(digits).replace('.', t('steerlab.decimal'));
+  const refresh = () => {
+    const name = bench.custom && bench.custom.id === bench.variant ? `${t(`steerlab.variant.${bench.variant}`)} — ${t('steerlab.custom')}` : t(`steerlab.variant.${bench.variant}`);
+    let state = t('steerlab.stopped');
+    if (bench.active && bench.demo && bench.demo.passage) state = t(bench.run ? 'steerlab.passage' : 'steerlab.passageDone', { kmh: REFERENCE_PASSAGE.kmh });
+    else if (bench.active && bench.demo) {
+      const m = demoManoeuvre(bench.race.track, bench.me.params, bench.demo);
+      state = t(bench.run ? 'steerlab.demo' : 'steerlab.demoDone', { bend: bench.demo.bend, radius: Math.round(m.bend.radius), side: t(m.side > 0 ? 'steerlab.right' : 'steerlab.left'), kmh: Math.round(m.kmh), seconds: bench.demo.seconds });
+    } else if (bench.active) state = t('steerlab.yours');
+    let figures = '';
+    if (bench.active) {
+      const st = steeringState(bench.me);
+      figures = `\n${t('steerlab.figures', { hold: fr(st.hold, 2), applied: fr(Math.abs(st.applied), 2), phase2: Math.round(st.phase2 * 100), slide: fr(st.slideDeg, 1), slip: fr(st.slip, 2), kmh: Math.round(st.kmh) })}`;
+    }
+    panel.textContent = `${t('steerlab.title')} — ${name}\n${state} · ${t('steerlab.keys')}${figures}`;
+  };
+  bench.onChange = refresh;
+  window.addEventListener('keydown', (event) => {
+    if (event.repeat || event.ctrlKey || event.altKey || event.metaKey) return;
+    const chosen = BENCH_VARIANT_KEYS[event.code];
+    if (chosen) bench.setVariant(chosen);
+    else if (event.code === 'Enter' || event.code === 'NumpadEnter') bench.start();
+    else if (event.code === 'Digit5') bench.nextDemo();
+    else if (event.code === 'Digit6') bench.playPassage();
+  });
+  setInterval(refresh, 100);
+  refresh();
+}
+
+__modules["src/core/steering-bench.js"] = { BENCH_CIRCUIT, BENCH_VARIANT_KEYS, BENCH_DEMOS, REFERENCE_PASSAGE, trackBends, steeringState, HeldSteeringRun, passageManoeuvre, demoManoeuvre, SteeringBench, attachSteeringBenchControls };
+})();
 // ---- src/main.js
 (function () {
 // Entry point: boots the application and exposes a small automation API used by tests,
@@ -18652,6 +19486,8 @@ const { GameFlow } = __modules["src/ui/game-flow.js"];
 const { t, setLanguage } = __modules["src/localization/i18n.js"];
 const { runBenchmark, describeEnvironment, measureRefreshRate, BENCHMARK_SCENARIOS } = __modules["src/core/benchmark.js"];
 const { CollisionLab, attachLabControls } = __modules["src/core/collision-lab.js"];
+const { SteeringBench, attachSteeringBenchControls } = __modules["src/core/steering-bench.js"];
+const { steeringVariant, STEERING_VARIANTS, STEERING_REFERENCE } = __modules["src/vehicles/steering-variants.js"];
 
 function parseParams() {
   const params = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -18673,6 +19509,15 @@ async function boot() {
   // Height of the mirrors, three variants awaiting the player's validation (index.html#mirrors=a, b or c): a development
   // option, not a setting. Without it, or with an unknown name, the mount of the game is used.
   const mirrors = params.mirrors && selectMirrorPreset(params.mirrors) ? String(params.mirrors).toLowerCase() : MIRROR_DEFAULT;
+  // Steering variants (vehicles/steering-variants.js). In the menus' races the players' steering is the setting of the
+  // options menu (DIRECTION: dérapage, the default, or classique). A launch option wins over it, a development tool:
+  // index.html#steering=a (the validated steering), b1, b2 or b3 applies to the cars the players drive, in any race; the
+  // parameters can be given by hand (#steering=b3&phase2Delay=0.5&phase2Allowance=1.8). The steering bench (#steerlab=...)
+  // takes the same names and parameters. An unknown name is ignored. Races started by quickRace (automation scripts,
+  // benches) are given only the launch option: without one they keep the validated steering.
+  const steeringName = params.steering || params.steerlab ? String(params.steering || params.steerlab).toLowerCase() : null;
+  const steering = steeringName ? steeringVariant(steeringName, params) : undefined;     // object, null for `a`, undefined if none or unknown
+  app.steeringVariant = steering === null ? STEERING_REFERENCE : steering || undefined;
   try {
     const text = new TextPainter();
     let cockpitLayout = null;
@@ -18732,6 +19577,7 @@ async function boot() {
       rules: { ...RULE_PRESETS[options.rules || 'racing'], ...(options.rulesOverride || {}) },
       difficulty: options.difficulty || 'pro', seed: options.seed ?? 1,
       views: humans.map((h) => entries.indexOf(h)), cameras: options.cameras,
+      ...(options.steering !== undefined ? { steering: options.steering } : {}),      // experimental steering variant (name or object); unset: the launch option, if any
     });
   };
   /** Benchmarks (index.html#benchmark=solo|grid|split|all&seconds=60): results on screen and in window.virageBenchmark. */
@@ -18760,13 +19606,25 @@ async function boot() {
    * an automation script. Nothing in the menus or in a normal race creates it.
    */
   const createLab = () => { if (!app.lab) app.lab = new CollisionLab(app, quickRace); return app.lab; };
+  /** Steering bench, a development tool (core/steering-bench.js): created by the launch option index.html#steerlab=..., or by an automation script. */
+  const createSteeringBench = () => {
+    if (!app.steerLab) { app.steerLab = new SteeringBench(app, quickRace); if (steering && steering.custom) app.steerLab.custom = steering; }
+    return app.steerLab;
+  };
   // `debug` gives the automation scripts what they need to stage a situation (work/scripts/collision-sequences.mjs)
-  window.virage = { app, quickRace, CAMERA, params, flow, storage, input, audio, benchmark, describeEnvironment, measureRefreshRate, createLab, debug: { placeCar, CAR_STATE, COLLISION_TUNING, hopSteerKick, mirrors, mirrorPresets: Object.keys(MIRROR_PRESETS) } };
+  // (debug.steering: the launch option; 'menu' without one: the races of the menus follow the options menu)
+  window.virage = { app, quickRace, CAMERA, params, flow, storage, input, audio, benchmark, describeEnvironment, measureRefreshRate, createLab, createSteeringBench,
+    debug: { placeCar, CAR_STATE, COLLISION_TUNING, hopSteerKick, mirrors, mirrorPresets: Object.keys(MIRROR_PRESETS), steering: steering ? steering.id : steering === null ? STEERING_REFERENCE : 'menu', steeringVariants: Object.keys(STEERING_VARIANTS) } };
   if (params.auto) quickRace({ circuit: params.circuit, opponents: params.opponents ? +params.opponents : undefined, players: params.players ? +params.players : 1 });
   if (params.lab) {
     const lab = createLab();
     attachLabControls(lab, t);
     lab.start(CollisionLab.resolve(params.lab) || 'hop');
+  }
+  if (params.steerlab) {
+    const bench = createSteeringBench();
+    attachSteeringBenchControls(bench, t);
+    bench.start({ variant: steering ? steering.id : STEERING_REFERENCE });
   }
   if (!params.manual) app.start();
   if (params.benchmark) benchmark(params.benchmark === 'all' ? Object.keys(BENCHMARK_SCENARIOS) : params.benchmark.split(','), +(params.seconds || 60));

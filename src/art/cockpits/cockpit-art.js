@@ -13,6 +13,7 @@ import { buildCarModel, buildFrontWheelModel, CAR_DIMENSIONS, TREAD_PHASES, STRE
 import { drawCar } from '../vehicles/car-illustrator.js';
 import { LINE, brushStroke, brushCurve, closedCurve } from '../styles/ink.js';
 import { drawText } from '../styles/lettering.js';
+import { armPose, STEERING_CANVAS } from '../../rendering/compositing/driver-arms.js';
 import { shadeHex, lightHex, mixHex } from '../palettes/palettes.js';
 
 export const COCKPIT_REF_WIDTH = 2560;
@@ -22,6 +23,19 @@ export const MAX_DRAWN_STEER = 0.26;           // radians at the first / last fr
 export const WHEEL_VARIANTS = TREAD_PHASES + STREAK_PHASES + FAST_PHASES; // rolling phases, the phases of the rows of dashes "at speed", then those of the tyre turning very fast
 export const DIAL = { x: 0, y: 700, r: 92, minAngle: -2.2, maxAngle: 2.2, maxRpm: 14000 };
 export const STEERING = { x: 0, y: 872, size: 800, squash: 0.9, extra: 0.55 };   // extra: canvas height added below the wheel for the sleeves
+/** Glove drawing: a square around the grip point, in wheel units. */
+export const GLOVE_CANVAS = 280;
+/**
+ * Sleeve drawing, in wheel units: the forearm along x, from the wrist (wristX, height / 2) to the elbow, `length`
+ * being its length with the wheel straight (so that the straight wheel shows the arms exactly as they were painted
+ * on the single drawing); margins for the ink and the round ends.
+ */
+export const SLEEVE = (() => {
+  const pose = armPose(0).left;
+  const length = Math.hypot(pose.elbow[0] - pose.wrist[0], pose.elbow[1] - pose.wrist[1]);
+  const wristX = 24;
+  return { length, wristX, width: Math.ceil(length + wristX * 2), height: Math.ceil(STEERING_CANVAS * 0.26) };
+})();
 /**
  * Left mirror as the driver sees it (centre and size in the units of the cockpit drawing); the
  * right one is its reflection. It is the projection of the mirror of the car model from the
@@ -155,21 +169,33 @@ function paintNeedle(ctx, w, h) {
   ctx.fillStyle = '#565866'; ctx.beginPath(); ctx.arc(cx - 2, py - 2, 3, 0, Math.PI * 2); ctx.fill();
 }
 
-/** One gloved hand gripping the rim at angle `a` (canvas angle), with cuff and sleeve. */
+/**
+ * One gloved hand gripping the rim at angle `a` (canvas angle), with cuff and sleeve, the elbow at
+ * (c +- 0.35 S, c + 1.3 S): the arms of the single wheel drawing. In the race the wheel is drawn
+ * without them and each arm is assembled from paintSleeve and paintGlove (driver-arms.js).
+ */
 function paintHand(ctx, c, rimMid, a, S, glove, suit) {
   const ux = Math.cos(a), uy = Math.sin(a);
-  let tx = -uy, ty = ux;
-  if (ty > 0) { tx = -tx; ty = -ty; }                       // tangent pointing up the rim
   const hx = c + ux * (rimMid + S * 0.012), hy = c + uy * (rimMid + S * 0.012);
-  const P = (along, out) => [hx + tx * along + ux * out, hy + ty * along + uy * out];
-  const gloveShade = shadeHex(glove, 0.4), gloveLight = lightHex(glove, 0.3), suitShade = shadeHex(suit, 0.3);
+  const side = ux < 0 ? -1 : 1;
+  const tangent = handTangent(a);
+  const wrist = [hx + tangent[0] * (-S * 0.1) + ux * S * 0.03, hy + tangent[1] * (-S * 0.1) + uy * S * 0.03];
+  paintSleeve(ctx, wrist, [c + side * S * 0.35, c + S * 1.3], S, suit);
+  paintGlove(ctx, hx, hy, a, S, glove);
+}
+
+/** Tangent of the rim at canvas angle `a`, pointing up the rim (the direction of the fingers' side of a hand). */
+function handTangent(a) {
+  let tx = -Math.sin(a), ty = Math.cos(a);
+  if (ty > 0) { tx = -tx; ty = -ty; }
+  return [tx, ty];
+}
+
+/** Forearm: a sleeve that swells from the wrist toward the elbow, with its seam and folds. */
+function paintSleeve(ctx, wrist, elbow, S, suit) {
+  const suitShade = shadeHex(suit, 0.3);
   const shape = (pts, tension = 0.7) => { ctx.beginPath(); closedCurve(ctx, pts, tension); };
   ctx.lineJoin = 'round'; ctx.lineCap = 'round';
-
-  // ---- forearm: a sleeve that swells toward the elbow, running out of the lower corner of the drawing
-  const side = ux < 0 ? -1 : 1;
-  const wrist = P(-S * 0.1, S * 0.03);
-  const elbow = [c + side * S * 0.35, c + S * 1.3];        // (kept inside the width of the drawing, or its edge would slice the arm)
   const ax = elbow[0] - wrist[0], ay = elbow[1] - wrist[1];
   const al = Math.hypot(ax, ay) || 1;
   const nx = -ay / al, ny = ax / al;                        // across the arm
@@ -186,6 +212,16 @@ function paintHand(ctx, c, rimMid, a, S, glove, suit) {
   for (const [t, w0, w1, bend] of [[0.07, -0.05, 0.02, 0.03], [0.15, -0.066, -0.005, 0.035], [0.26, 0.068, 0.012, -0.03], [0.62, -0.096, -0.03, 0.04], [0.74, 0.094, 0.03, -0.04], [0.86, -0.104, -0.045, 0.035]]) {
     brushCurve(ctx, [A(t, w0), A(t + bend, (w0 + w1) / 2), A(t + bend * 0.4, w1)], 2.8, { color: INK, taperStart: 0.05, taperEnd: 0.7 });
   }
+}
+
+/** Gloved hand clamped on the rim at canvas angle `a`, (hx, hy) the grip point: gauntlet, back, fingers, thumb. */
+function paintGlove(ctx, hx, hy, a, S, glove) {
+  const ux = Math.cos(a), uy = Math.sin(a);
+  const [tx, ty] = handTangent(a);
+  const P = (along, out) => [hx + tx * along + ux * out, hy + ty * along + uy * out];
+  const gloveShade = shadeHex(glove, 0.4), gloveLight = lightHex(glove, 0.3);
+  const shape = (pts, tension = 0.7) => { ctx.beginPath(); closedCurve(ctx, pts, tension); };
+  ctx.lineJoin = 'round'; ctx.lineCap = 'round';
 
   // ---- gauntlet: the long cuff of the glove over the end of the sleeve, closed by a strap
   const cuff = [P(-S * 0.135, -S * 0.052), P(-S * 0.14, S * 0.02), P(-S * 0.132, S * 0.094), P(-S * 0.07, S * 0.086), P(-S * 0.062, S * 0.02), P(-S * 0.068, -S * 0.044)];
@@ -309,7 +345,7 @@ export function defineCockpitArt(art, players) {
   const probe = { eye, focal, cx: 0, cy: 0 };
   const nearParts = (name) => name === 'tub' || name === 'suspension.left' || name === 'exhaust';
   const farParts = (name) => name === 'frontwing.main' || name === 'frontwing.flap.left' || name === 'frontwing.endplate.left' || name === 'frontwing.pylons';
-  const layout = { near: [], far: [], wheels: [], steering: [], steeringFree: [], dial: null, needle: null };
+  const layout = { near: [], far: [], wheels: [], steeringFree: [], glove: [], sleeve: [], dial: null, needle: null };
 
   const nearBounds = drawCar(null, null, model, probe, { measure: true, include: nearParts });
   nearBounds.minY = Math.min(nearBounds.minY, MIRROR.y - MIRROR.h / 2 - 6); nearBounds.maxY = BOTTOM_LIMIT;
@@ -326,10 +362,15 @@ export function defineCockpitArt(art, players) {
     art.defineStatic(`cockpit.far.${p}`, farCrop.w, farCrop.h, (ctx) => {
       drawCar(ctx, null, model, camera(farCrop), { livery, ink: COCKPIT_INK * 0.8, shadow: false, include: farParts });
     }, { ox: farCrop.x, oy: farCrop.y });
-    art.defineStatic(`cockpit.steering.${p}`, STEERING.size, Math.round(STEERING.size * (1 + STEERING.extra)), (ctx, w) => paintSteeringWheel(ctx, w, player.glove, player.suit, player.colors[2]));
-    // the same wheel let go of: shown while the car slides out of control
+    // the wheel alone; the arms are drawn over it, each one from a sleeve and a glove (driver-arms.js), so that the
+    // hands stay on the rim and the elbows near the body however far the wheel turns
     art.defineStatic(`cockpit.steeringfree.${p}`, STEERING.size, Math.round(STEERING.size * (1 + STEERING.extra)), (ctx, w) => paintSteeringWheel(ctx, w, player.glove, player.suit, player.colors[2], false));
-    layout.near.push(`cockpit.near.${p}`); layout.far.push(`cockpit.far.${p}`); layout.steering.push(`cockpit.steering.${p}`); layout.steeringFree.push(`cockpit.steeringfree.${p}`);
+    // the left glove clamped on the rim at angle PI, its grip point at the centre (mirrored for the right hand)
+    art.defineStatic(`cockpit.glove.${p}`, GLOVE_CANVAS, GLOVE_CANVAS, (ctx) => paintGlove(ctx, GLOVE_CANVAS / 2, GLOVE_CANVAS / 2, Math.PI, STEERING_CANVAS, player.glove));
+    // the forearm lying along x, wrist at x = 0 and elbow at x = SLEEVE.length (stretched between the two in the race)
+    art.defineStatic(`cockpit.sleeve.${p}`, SLEEVE.width, SLEEVE.height, (ctx) => paintSleeve(ctx, [SLEEVE.wristX, SLEEVE.height / 2], [SLEEVE.wristX + SLEEVE.length, SLEEVE.height / 2], STEERING_CANVAS, player.suit));
+    layout.near.push(`cockpit.near.${p}`); layout.far.push(`cockpit.far.${p}`); layout.steeringFree.push(`cockpit.steeringfree.${p}`);
+    layout.glove.push(`cockpit.glove.${p}`); layout.sleeve.push(`cockpit.sleeve.${p}`);
   });
 
   // front-left wheel: steering frames x rolling variants, all sharing one crop so frames register
