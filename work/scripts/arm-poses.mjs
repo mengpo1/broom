@@ -24,14 +24,17 @@ await page.evaluate(([w, h]) => {
   window.virage.input.enabled = false;
   quickRace({ circuit: 'hazelbrook', opponents: 0, autoDrive: false, hud: false });
   app.views[0].camera = CAMERA.COCKPIT;
-  for (let i = 0; i < 120 * 5; i++) app.simulate();
+  // (past the countdown: the held steering is drawn only while the car is racing)
+  for (let i = 0; i < 120 * 30 && app.race.playerCars[0].state !== window.virage.debug.CAR_STATE.RACING; i++) app.simulate();
+  for (let i = 0; i < 60; i++) app.simulate();
 }, [width, height]);
 const files = [];
 for (const [i, [label, steer, shown]] of POSES.entries()) {
   const jpeg = await page.evaluate(async ([steer, shown]) => {
     const { app } = window.virage;
     const car = app.race.playerCars[0];
-    car.steer = steer; car.inSteer = steer; car.steerShown = shown;
+    car.steer = steer; car.inSteer = steer; car.steerShown = shown; car.speed = 0;
+    if (car.state !== window.virage.debug.CAR_STATE.RACING) throw new Error(`car not racing: ${car.state}`);
     app.present(0, 0);
     await app.gpu.device.queue.onSubmittedWorkDone();
     return app.canvas.toDataURL('image/jpeg', 0.92).split(',')[1];

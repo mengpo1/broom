@@ -4,20 +4,20 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { armPose, wheelTurn, GRIP_RADIUS, HAND_BASE, ELBOW, ELBOW_FOLLOW, ELBOW_TURN_MAX, TRAILING_TRAVEL, WHEEL_FULL, WHEEL_MAX, STEERING_CANVAS } from '../../src/rendering/compositing/driver-arms.js';
-import { STEERING, SLEEVE, GLOVE_CANVAS } from '../../src/art/cockpits/cockpit-art.js';
+import { STEERING, SLEEVE, GLOVE_CANVAS, GLOVE_SCALE } from '../../src/art/cockpits/cockpit-art.js';
 
 const S = STEERING_CANVAS;
 const near = (a, b, eps = 1e-9) => Math.abs(a - b) < eps;
 
-test('driver arms: the straight wheel shows the hands and elbows where the single drawing had them', () => {
+test('driver arms: the straight wheel: hands at ten to two, wrists at the cuff of the glove, elbows where the single drawing had them', () => {
   assert.equal(S, STEERING.size, 'same units as the wheel drawing');
   const pose = armPose(0);
-  // (paintHand: grip at the middle of the rim plus the glove, ten to two; wrist P(-0.1 S, 0.03 S); elbow (+-0.35 S, 1.3 S))
+  // (paintGlove: grip at the middle of the rim plus the glove, ten to two; wrist P(-0.1, 0.03) at GLOVE_SCALE; elbow (+-0.35 S, 1.3 S))
   for (const side of ['left', 'right']) {
     const a = HAND_BASE[side], arm = pose[side];
     assert.ok(near(arm.grip[0], Math.cos(a) * GRIP_RADIUS) && near(arm.grip[1], Math.sin(a) * GRIP_RADIUS));
     let tx = -Math.sin(a), ty = Math.cos(a); if (ty > 0) { tx = -tx; ty = -ty; }
-    const wrist = [arm.grip[0] - tx * S * 0.1 + Math.cos(a) * S * 0.03, arm.grip[1] - ty * S * 0.1 + Math.sin(a) * S * 0.03];
+    const g = GLOVE_SCALE, wrist = [arm.grip[0] - tx * S * 0.1 * g + Math.cos(a) * S * 0.03 * g, arm.grip[1] - ty * S * 0.1 * g + Math.sin(a) * S * 0.03 * g];
     assert.ok(near(arm.wrist[0], wrist[0], 1e-6) && near(arm.wrist[1], wrist[1], 1e-6), `${side} wrist`);
     assert.deepEqual(arm.elbow.map((v) => Math.round(v * 1e6) / 1e6), ELBOW[side].map((v) => Math.round(v * 1e6) / 1e6), `${side} elbow`);
     assert.equal(arm.crossed, false);
@@ -27,7 +27,7 @@ test('driver arms: the straight wheel shows the hands and elbows where the singl
     const arm = pose[side];
     assert.ok(near(Math.hypot(arm.elbow[0] - arm.wrist[0], arm.elbow[1] - arm.wrist[1]), SLEEVE.length, 1e-6));
   }
-  assert.ok(GLOVE_CANVAS >= S * 0.33, 'the glove drawing holds the whole glove (fingers to gauntlet)');
+  assert.ok(GLOVE_CANVAS >= 2 * (0.152 * GLOVE_SCALE + 0.01) * S, 'the glove drawing holds the whole glove (fingers to gauntlet)');
 });
 
 test('driver arms: hands on the rim, elbows near the body, the leading arm crossing in front past a quarter turn', () => {
