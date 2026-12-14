@@ -65,7 +65,7 @@ async function boot() {
       registerArt: (art) => {
         const players = PLAYER_TEAMS.map((team) => {
           const colors = liveryColors(team).map((c) => rgbToHex(c[0], c[1], c[2]));
-          return { colors, glove: colors[2], suit: '#f1efe6' };
+          return { colors, glove: '#f3f4f0', suit: '#f1efe6' };      // light racing gloves (the strap carries the team colour)
         });
         cockpitLayout = defineCockpitArt(art, players);
         text.define(art);

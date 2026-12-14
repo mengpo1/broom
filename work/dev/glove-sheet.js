@@ -75,7 +75,7 @@ function paintGloveOld(ctx, hx, hy, a, S, glove) {
 
 const canvas = document.getElementById('c');
 const ctx = canvas.getContext('2d');
-const GLOVE = '#d7262b', SUIT = '#f1efe6', ACCENT = '#d7262b';
+const GLOVE = '#f3f4f0', SUIT = '#f1efe6', ACCENT = '#d7262b';
 const R = S * 0.452, rimW = S * 0.074, rimMid = R - rimW / 2;
 
 function rimPiece(cx, cy, scale, a) {
@@ -91,7 +91,7 @@ function glove(paint, x, y, scale, a) {
   ctx.save(); ctx.beginPath(); ctx.rect(x - 450, y - 420, 900, 840); ctx.clip();
   rimPiece(cx, cy, scale, a);
   ctx.save(); ctx.translate(cx, cy); ctx.scale(scale, scale);
-  paint(ctx, Math.cos(a) * g, Math.sin(a) * g, a, S, GLOVE);
+  paint(ctx, Math.cos(a) * g, Math.sin(a) * g, a, S, paint === paintGloveOld ? '#d7262b' : GLOVE);
   ctx.restore(); ctx.restore();
 }
 /** Wheel and arms as the compositor assembles them (no flattening), the wheel centre at (cx, cy). */
@@ -105,7 +105,7 @@ function wheel(cx, cy, scale, angle, paint) {
     const arm = pose[side];
     paintSleeve(ctx, arm.wrist, arm.elbow, S, SUIT);
     ctx.save(); ctx.translate(arm.grip[0], arm.grip[1]); ctx.rotate(arm.turn); if (arm.mirror) ctx.scale(-1, 1);
-    paint(ctx, 0, 0, Math.PI, S, GLOVE);
+    paint(ctx, 0, 0, Math.PI, S, paint === paintGloveOld ? '#d7262b' : GLOVE);
     ctx.restore();
   }
   ctx.restore();
@@ -118,8 +118,8 @@ window.gloveSheet = {
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.fillStyle = '#8a8d96'; ctx.fillRect(0, 0, 2000, 1500);
     label('AVANT', 40, 50); label('APRÈS', 1040, 50);
-    glove(paintGloveOld, 500, 470, 4, Math.PI * 1.16);
-    glove(paintGlove, 1500, 470, 4, Math.PI * 1.16);
+    glove(paintGloveOld, 500, 470, 2.2, Math.PI * 1.16);
+    glove(paintGlove, 1500, 470, 2.2, Math.PI * 1.16);
     const turns = [0, -0.95, -2.05];
     turns.forEach((t, i) => {
       wheel(180 + i * 320, 1100, 0.36, t, paintGloveOld);

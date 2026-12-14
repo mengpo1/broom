@@ -13251,7 +13251,7 @@ const ELBOW_TURN_MAX = 0.3;
 /** How far the hand on the inside of the turn follows the rim (radians): the validated full lock, 54 degrees. */
 const TRAILING_TRAVEL = 0.95;
 /** The wrist, from the grip point of the LEFT hand painted at angle PI: along the rim (up = -y) and outward. */
-const WRIST_OFFSET = [-S * 0.03 * 1.45, S * 0.1 * 1.45];   // (paintGlove: P(-0.1, 0.03), the tangent up and the outward normal to the left, at GLOVE_SCALE)
+const WRIST_OFFSET = [-S * 0.03 * 1.75, S * 0.18 * 1.75];   // (paintGlove: P(-0.18, 0.03), at the end of the gauntlet, the tangent up and the outward normal to the left, at GLOVE_SCALE)
 
 function rot(x, y, a) { const c = Math.cos(a), s = Math.sin(a); return [x * c - y * s, x * s + y * c]; }
 
@@ -13343,9 +13343,9 @@ const WHEEL_VARIANTS = TREAD_PHASES + STREAK_PHASES + FAST_PHASES; // rolling ph
 const DIAL = { x: 0, y: 700, r: 92, minAngle: -2.2, maxAngle: 2.2, maxRpm: 14000 };
 const STEERING = { x: 0, y: 872, size: 800, squash: 0.9, extra: 0.55 };   // extra: canvas height added below the wheel for the sleeves
 /** Glove drawing: a square around the grip point, in wheel units. */
-const GLOVE_CANVAS = 420;
+const GLOVE_CANVAS = 760;
 /** Size of the hand on the rim, against the first drawing (which was half the size of a real hand on such a wheel). */
-const GLOVE_SCALE = 1.45;
+const GLOVE_SCALE = 1.75;
 /**
  * Sleeve drawing, in wheel units: the forearm along x, from the wrist (wristX, height / 2) to the elbow, `length`
  * being its length with the wheel straight (so that the straight wheel shows the arms exactly as they were painted
@@ -13536,77 +13536,59 @@ function paintSleeve(ctx, wrist, elbow, S, suit) {
 }
 
 /**
- * Gloved hand clamped on the rim at canvas angle `a`, (hx, hy) the grip point, seen from the driver's seat:
- * the gauntlet comes up from the wrist, the back of the hand lies on the outer side of the rim, the four
- * fingers curl over the rim (knuckles outside, finger tips tucked behind its inner edge) and the thumb lies
- * along the inner side of the rim, pointing up it. Local frame: `along` up the rim, `out` away from the hub;
- * the rim covers out = -0.049 S .. +0.025 S.
+ * Gloved hand on the rim at canvas angle `a`, (hx, hy) the grip point, seen from the driver's seat: a large
+ * light racing glove draped over the rim -- the back of the hand on top of it, four broad fingers laid over its
+ * outer edge, the thumb hooked on its inner side, a long gauntlet toward the wrist closed by a strap in the
+ * team colour. Soft cool shading, ink outline. Local frame (in units of S, before GLOVE_SCALE): `along` up the
+ * rim, `out` away from the hub; the rim covers out = -0.049 .. +0.025.
  */
-function paintGlove(ctx, hx, hy, a, S, glove) {
+function paintGlove(ctx, hx, hy, a, S, glove, strapColour = '#b0342c') {
   const ux = Math.cos(a), uy = Math.sin(a);
   const [tx, ty] = handTangent(a);
-  // (GLOVE_SCALE: the hand at the size of a hand on a racing wheel, about a third of its diameter; the curl over the rim
-  // keeps the rim's own thickness: only what lies outside it, the back of the hand and the cuff, grows across it)
-  const P = (along, out) => {
-    const l = along * GLOVE_SCALE, o = out > 0 ? out * GLOVE_SCALE : out;
-    return [hx + (tx * l + ux * o) * S, hy + (ty * l + uy * o) * S];
-  };
-  const shade = shadeHex(glove, 0.35), deep = shadeHex(glove, 0.55), light = lightHex(glove, 0.35);
+  const P = (along, out) => [hx + (tx * along + ux * out) * GLOVE_SCALE * S, hy + (ty * along + uy * out) * GLOVE_SCALE * S];
+  const shade = mixHex(glove, '#7d95bd', 0.45), deep = mixHex(glove, '#4e6590', 0.62), light = '#ffffff';
   const shape = (pts, tension = 0.6) => { ctx.beginPath(); closedCurve(ctx, pts, tension); };
   const ink = (width) => { ctx.strokeStyle = INK; ctx.lineWidth = width; ctx.lineJoin = 'round'; ctx.lineCap = 'round'; ctx.stroke(); };
-  const fillShaded = (pts, tension, dark) => {      // flat colour, then a darker side (the side away from the light, below)
+  const part = (pts, tension, dark, lit) => {        // flat colour, a cool shade on the side away from the light, a highlight
     shape(pts, tension); ctx.fillStyle = glove; ctx.fill();
-    ctx.save(); ctx.clip(); ctx.fillStyle = shade; shape(dark, 0.5); ctx.fill(); ctx.restore();
-  };
-
-  // ---- gauntlet: a flared cuff from the wrist to the heel of the hand, with a strap
-  const cuff = [P(-0.152, 0.012), P(-0.148, 0.104), P(-0.098, 0.106), P(-0.06, 0.088), P(-0.056, 0.03), P(-0.09, 0.006), P(-0.13, -0.004)];
-  fillShaded(cuff, 0.45, [P(-0.17, 0.07), P(-0.17, 0.12), P(-0.04, 0.12), P(-0.04, 0.074), P(-0.1, 0.082)]);
-  shape(cuff, 0.45); ink(COCKPIT_INK);
-  const strap = [P(-0.122, 0.004), P(-0.124, 0.104), P(-0.104, 0.106), P(-0.102, 0.004)];
-  ctx.beginPath(); ctx.moveTo(...strap[0]); for (let i = 1; i < 4; i++) ctx.lineTo(...strap[i]); ctx.closePath();
-  ctx.fillStyle = deep; ctx.fill(); ink(2.6);
-
-  // ---- back of the hand, on the outer side of the rim: a rounded mitt, the wrist bending into it
-  const back = [P(-0.078, 0.022), P(-0.074, 0.062), P(-0.04, 0.08), P(0.02, 0.082), P(0.06, 0.07), P(0.072, 0.04), P(0.066, 0.02), P(0.02, 0.014), P(-0.04, 0.012)];
-  fillShaded(back, 0.55, [P(-0.1, 0.07), P(0.1, 0.075), P(0.1, 0.13), P(-0.1, 0.13)]);
-  ctx.save(); shape(back, 0.55); ctx.clip();
-  ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(...P(-0.005, 0.05), S * 0.036 * GLOVE_SCALE, S * 0.011 * GLOVE_SCALE, Math.atan2(ty, tx), 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  shape(back, 0.55); ink(COCKPIT_INK);
-  // tendons of the back of the hand, toward the knuckles
-  for (const m of [-0.03, 0.0, 0.03]) brushCurve(ctx, [P(m * 0.6 - 0.035, 0.066), P(m * 0.85 - 0.01, 0.054), P(m, 0.042)], 1.8, { color: INK, taper: 0.5 });
-
-  // ---- four fingers curled over the rim: from the knuckles (outer side) to the tips behind the inner edge.
-  // Drawn from the little finger (lowest on the rim) to the index (highest), each overlapping the one below.
-  const fingers = [
-    { m: -0.05, w: 0.016, root: 0.036, tip: -0.03 },      // little finger, the shortest
-    { m: -0.018, w: 0.018, root: 0.042, tip: -0.04 },
-    { m: 0.015, w: 0.018, root: 0.042, tip: -0.043 },
-    { m: 0.047, w: 0.017, root: 0.038, tip: -0.038 },     // index, highest on the rim, next to the thumb
-  ];
-  for (const f of fingers) {
-    const { m, w, root, tip } = f, mid = (root + tip) / 2;
-    const finger = [P(m - w, root), P(m - w * 1.08, mid), P(m - w * 0.9, tip + w * 0.6), P(m, tip), P(m + w * 0.9, tip + w * 0.6), P(m + w * 1.08, mid), P(m + w * 0.9, root + w * 0.5), P(m, root + w * 0.9), P(m - w * 0.9, root + w * 0.5)];
-    // the far part (past the middle joint, going round the rim) is in shade
-    fillShaded(finger, 0.6, [P(m - w * 2, mid - 0.004), P(m + w * 2, mid - 0.004), P(m + w * 2, tip - 0.02), P(m - w * 2, tip - 0.02)]);
-    ctx.save(); shape(finger, 0.6); ctx.clip();
-    ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(...P(m + w * 0.25, root - 0.006), S * w * 0.5 * GLOVE_SCALE, S * 0.008, Math.atan2(ty, tx), 0, Math.PI * 2); ctx.fill();
+    ctx.save(); ctx.clip();
+    ctx.fillStyle = shade; shape(dark, 0.5); ctx.fill();
+    if (lit) { ctx.fillStyle = light; shape(lit, 0.6); ctx.fill(); }
     ctx.restore();
-    shape(finger, 0.6); ink(COCKPIT_INK * 0.85);
-    // the two joints: a crease across the finger where it bends round the rim
-    brushCurve(ctx, [P(m - w * 0.75, mid + 0.006), P(m, mid + 0.001), P(m + w * 0.75, mid + 0.006)], 2, { color: INK, taper: 0.4 });
-    brushCurve(ctx, [P(m - w * 0.6, tip + 0.019), P(m, tip + 0.015), P(m + w * 0.6, tip + 0.019)], 1.6, { color: INK, taper: 0.4 });
+  };
+  const crease = (pts, w = 2.2) => brushCurve(ctx, pts, w, { color: deep, taper: 0.45 });
+
+  // ---- gauntlet: long and flared, from the wrist to the heel of the hand, strap in the team colour
+  const cuff = [P(-0.2, -0.02), P(-0.205, 0.075), P(-0.16, 0.088), P(-0.085, 0.07), P(-0.06, 0.02), P(-0.07, -0.04), P(-0.13, -0.045)];
+  part(cuff, 0.45, [P(-0.25, 0.04), P(-0.05, 0.05), P(-0.05, 0.12), P(-0.25, 0.12)], [P(-0.18, -0.02), P(-0.1, -0.03), P(-0.1, -0.015), P(-0.18, -0.006)]);
+  shape(cuff, 0.45); ink(COCKPIT_INK);
+  const strap = [P(-0.142, -0.044), P(-0.15, 0.084), P(-0.118, 0.08), P(-0.11, -0.044)];
+  ctx.beginPath(); ctx.moveTo(...strap[0]); for (let i = 1; i < 4; i++) ctx.lineTo(...strap[i]); ctx.closePath();
+  ctx.fillStyle = strapColour; ctx.fill(); ink(2.8);
+  crease([P(-0.185, 0.0), P(-0.165, 0.03), P(-0.17, 0.06)]);
+
+  // ---- back of the hand, lying over the rim
+  const back = [P(-0.08, -0.04), P(-0.085, 0.03), P(-0.06, 0.06), P(0.0, 0.066), P(0.06, 0.062), P(0.082, 0.03), P(0.078, -0.02), P(0.04, -0.045), P(-0.03, -0.05)];
+  part(back, 0.55, [P(-0.12, 0.025), P(0.1, 0.03), P(0.1, 0.1), P(-0.12, 0.1)], [P(-0.05, -0.03), P(0.03, -0.035), P(0.04, -0.018), P(-0.04, -0.01)]);
+  shape(back, 0.55); ink(COCKPIT_INK);
+  crease([P(-0.055, 0.0), P(-0.02, 0.012), P(0.02, 0.012), P(0.05, 0.004)]);          // stitched panel of the back
+
+  // ---- four broad fingers laid over the outer edge of the rim, from the little finger (low) to the index (high)
+  const fingers = [{ m: -0.058, w: 0.02, len: 0.06 }, { m: -0.02, w: 0.022, len: 0.074 }, { m: 0.02, w: 0.022, len: 0.078 }, { m: 0.058, w: 0.02, len: 0.07 }];
+  for (const { m, w, len } of fingers) {
+    const r0 = 0.05, r1 = r0 + len;
+    const finger = [P(m - w, r0), P(m - w * 1.05, (r0 + r1) / 2), P(m - w * 0.85, r1 - w * 0.5), P(m, r1), P(m + w * 0.85, r1 - w * 0.5), P(m + w * 1.05, (r0 + r1) / 2), P(m + w, r0)];
+    part(finger, 0.6, [P(m - w * 2, r0 + len * 0.55), P(m + w * 2, r0 + len * 0.55), P(m + w * 2, r1 + 0.02), P(m - w * 2, r1 + 0.02)],
+      [P(m - w * 0.6, r0 + 0.008), P(m - w * 0.1, r0 + 0.008), P(m - w * 0.1, r0 + len * 0.45), P(m - w * 0.6, r0 + len * 0.45)]);
+    shape(finger, 0.6); ink(COCKPIT_INK * 0.9);
+    crease([P(m - w * 0.7, r0 + len * 0.5), P(m, r0 + len * 0.46), P(m + w * 0.7, r0 + len * 0.5)], 2);
   }
 
-  // ---- thumb: from the side of the index, folded over the inner side of the rim, its tip pointing up it
-  const thumb = [P(0.03, 0.024), P(0.052, 0.008), P(0.07, -0.012), P(0.08, -0.03), P(0.072, -0.046), P(0.054, -0.044), P(0.038, -0.026), P(0.024, -0.006), P(0.018, 0.012)];
-  fillShaded(thumb, 0.6, [P(0.0, -0.032), P(0.12, -0.03), P(0.12, -0.07), P(0.0, -0.07)]);
-  ctx.save(); shape(thumb, 0.6); ctx.clip();
-  ctx.fillStyle = light; ctx.beginPath(); ctx.ellipse(...P(0.044, -0.004), S * 0.016 * GLOVE_SCALE, S * 0.006, Math.atan2(ty, tx) + 0.6, 0, Math.PI * 2); ctx.fill();
-  ctx.restore();
-  shape(thumb, 0.6); ink(COCKPIT_INK * 0.85);
-  brushCurve(ctx, [P(0.05, -0.01), P(0.058, -0.02), P(0.056, -0.028)], 1.8, { color: INK, taper: 0.4 });   // joint
+  // ---- thumb hooked on the inner side of the rim, pointing up it
+  const thumb = [P(0.02, -0.02), P(0.05, -0.05), P(0.082, -0.07), P(0.104, -0.066), P(0.106, -0.046), P(0.084, -0.028), P(0.06, -0.008), P(0.035, 0.0)];
+  part(thumb, 0.6, [P(0.0, -0.05), P(0.16, -0.05), P(0.16, -0.09), P(0.0, -0.09)], [P(0.05, -0.03), P(0.08, -0.05), P(0.086, -0.044), P(0.056, -0.024)]);
+  shape(thumb, 0.6); ink(COCKPIT_INK * 0.9);
+  crease([P(0.07, -0.03), P(0.078, -0.044), P(0.078, -0.058)], 1.8);
 }
 
 function paintSteeringWheel(ctx, S, glove, suit, accent, hands = true) {
@@ -13696,7 +13678,7 @@ function defineCockpitArt(art, players) {
     // hands stay on the rim and the elbows near the body however far the wheel turns
     art.defineStatic(`cockpit.steeringfree.${p}`, STEERING.size, Math.round(STEERING.size * (1 + STEERING.extra)), (ctx, w) => paintSteeringWheel(ctx, w, player.glove, player.suit, player.colors[2], false));
     // the left glove clamped on the rim at angle PI, its grip point at the centre (mirrored for the right hand)
-    art.defineStatic(`cockpit.glove.${p}`, GLOVE_CANVAS, GLOVE_CANVAS, (ctx) => paintGlove(ctx, GLOVE_CANVAS / 2, GLOVE_CANVAS / 2, Math.PI, STEERING_CANVAS, player.glove));
+    art.defineStatic(`cockpit.glove.${p}`, GLOVE_CANVAS, GLOVE_CANVAS, (ctx) => paintGlove(ctx, GLOVE_CANVAS / 2, GLOVE_CANVAS / 2, Math.PI, STEERING_CANVAS, player.glove, player.colors[2]));
     // the forearm lying along x, wrist at x = 0 and elbow at x = SLEEVE.length (stretched between the two in the race)
     art.defineStatic(`cockpit.sleeve.${p}`, SLEEVE.width, SLEEVE.height, (ctx) => paintSleeve(ctx, [SLEEVE.wristX, SLEEVE.height / 2], [SLEEVE.wristX + SLEEVE.length, SLEEVE.height / 2], STEERING_CANVAS, player.suit));
     layout.near.push(`cockpit.near.${p}`); layout.far.push(`cockpit.far.${p}`); layout.steeringFree.push(`cockpit.steeringfree.${p}`);
@@ -19538,7 +19520,7 @@ async function boot() {
       registerArt: (art) => {
         const players = PLAYER_TEAMS.map((team) => {
           const colors = liveryColors(team).map((c) => rgbToHex(c[0], c[1], c[2]));
-          return { colors, glove: colors[2], suit: '#f1efe6' };
+          return { colors, glove: '#f3f4f0', suit: '#f1efe6' };      // light racing gloves (the strap carries the team colour)
         });
         cockpitLayout = defineCockpitArt(art, players);
         text.define(art);

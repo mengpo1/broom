@@ -17,7 +17,7 @@ test('driver arms: the straight wheel: hands at ten to two, wrists at the cuff o
     const a = HAND_BASE[side], arm = pose[side];
     assert.ok(near(arm.grip[0], Math.cos(a) * GRIP_RADIUS) && near(arm.grip[1], Math.sin(a) * GRIP_RADIUS));
     let tx = -Math.sin(a), ty = Math.cos(a); if (ty > 0) { tx = -tx; ty = -ty; }
-    const g = GLOVE_SCALE, wrist = [arm.grip[0] - tx * S * 0.1 * g + Math.cos(a) * S * 0.03 * g, arm.grip[1] - ty * S * 0.1 * g + Math.sin(a) * S * 0.03 * g];
+    const g = GLOVE_SCALE, wrist = [arm.grip[0] - tx * S * 0.18 * g + Math.cos(a) * S * 0.03 * g, arm.grip[1] - ty * S * 0.18 * g + Math.sin(a) * S * 0.03 * g];
     assert.ok(near(arm.wrist[0], wrist[0], 1e-6) && near(arm.wrist[1], wrist[1], 1e-6), `${side} wrist`);
     assert.deepEqual(arm.elbow.map((v) => Math.round(v * 1e6) / 1e6), ELBOW[side].map((v) => Math.round(v * 1e6) / 1e6), `${side} elbow`);
     assert.equal(arm.crossed, false);
@@ -27,7 +27,7 @@ test('driver arms: the straight wheel: hands at ten to two, wrists at the cuff o
     const arm = pose[side];
     assert.ok(near(Math.hypot(arm.elbow[0] - arm.wrist[0], arm.elbow[1] - arm.wrist[1]), SLEEVE.length, 1e-6));
   }
-  assert.ok(GLOVE_CANVAS >= 2 * (0.152 * GLOVE_SCALE + 0.01) * S, 'the glove drawing holds the whole glove (fingers to gauntlet)');
+  assert.ok(GLOVE_CANVAS >= 2 * (0.205 * GLOVE_SCALE + 0.01) * S, 'the glove drawing holds the whole glove (fingers to gauntlet)');
 });
 
 test('driver arms: hands on the rim, elbows near the body, the leading arm crossing in front past a quarter turn', () => {
@@ -46,9 +46,9 @@ test('driver arms: hands on the rim, elbows near the body, the leading arm cross
       assert.ok(arm.elbow[1] > S * 1.1, 'elbow below the wheel');
       assert.ok(Math.abs(arm.elbow[0]) < S * 0.75, `elbow kept inside (${arm.elbow[0].toFixed(0)})`);
       assert.ok(Math.abs(Math.atan2(arm.elbow[0], arm.elbow[1]) - Math.atan2(ELBOW[side][0], ELBOW[side][1]) + Math.max(-ELBOW_TURN_MAX, Math.min(ELBOW_TURN_MAX, angle * ELBOW_FOLLOW))) < 1e-9);
-      // forearm: never compressed below 70 % nor stretched beyond 135 % of its drawing (the arm reaching across)
+      // forearm: never compressed below 60 % nor stretched beyond 160 % of its drawing (the arm reaching across)
       const len = Math.hypot(arm.elbow[0] - arm.wrist[0], arm.elbow[1] - arm.wrist[1]);
-      assert.ok(len > SLEEVE.length * 0.7 && len < SLEEVE.length * 1.35, `${side} forearm ${(len / SLEEVE.length).toFixed(2)} at ${angle.toFixed(2)} rad`);
+      assert.ok(len > SLEEVE.length * 0.6 && len < SLEEVE.length * 1.6, `${side} forearm ${(len / SLEEVE.length).toFixed(2)} at ${angle.toFixed(2)} rad`);
     }
     // crossed: past the top of the wheel only, which needs more than the validated full lock
     if (Math.abs(angle) <= WHEEL_FULL) assert.equal(pose[lead].crossed, false, `not crossed at ${angle.toFixed(2)} rad`);
