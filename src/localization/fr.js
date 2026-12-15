@@ -38,7 +38,7 @@ export const FR = {
   // hud
   'hud.position': 'POSITION', 'hud.lap': 'TOUR', 'hud.time': 'TEMPS', 'hud.last': 'DERNIER', 'hud.best': 'MEILLEUR', 'hud.score': 'SCORE',
   'hud.speed': 'KM/H', 'hud.gear': 'RAPPORT', 'hud.tyres': 'PNEUS', 'hud.fuel': 'ESSENCE', 'hud.damage': 'DÉGÂTS', 'hud.boost': 'TURBO',
-  'hud.quota': 'DÉPASSEMENTS', 'hud.go': 'PARTEZ !', 'hud.finalLap': 'DERNIER TOUR !', 'hud.wrongWay': 'DEMI-TOUR !', 'hud.finish': 'ARRIVÉE !',
+  'hud.quota': 'DÉPASSEMENTS', 'hud.go': 'PARTEZ !', 'hud.finalLap': 'DERNIER TOUR !', 'hud.wrongWay': 'DEMI-TOUR !', 'hud.finish': 'ARRIVÉE !', 'hud.raceOver': 'COURSE TERMINÉE !',
   'hud.fastestLap': 'MEILLEUR TOUR !', 'hud.overtake': 'DÉPASSEMENT ! P{n}', 'hud.overtaken': 'DÉPASSÉ... P{n}', 'hud.pit': 'STAND', 'hud.pitIn': 'ARRÊT AU STAND',
   'hud.pitGo': 'REPARTEZ !', 'hud.puncture': 'CREVAISON !', 'hud.engine': 'MOTEUR CASSÉ', 'hud.retired': 'ABANDON', 'hud.overheat': 'SURCHAUFFE !',
   'hud.lowFuel': 'RÉSERVE !', 'hud.paused': 'PAUSE', 'hud.qualifying': 'QUALIFICATIONS', 'hud.lapRecord': 'RECORD DU TOUR !', 'hud.player': 'J{n}',

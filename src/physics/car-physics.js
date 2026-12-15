@@ -36,7 +36,7 @@ export function createCarState(index) {
     draft: 0, slip: 0, wheelspin: 0, accelLong: 0, accelLat: 0, odometer: 0,
     spinTimer: 0, spinRate: 0, resetTimer: 0, ghostTimer: 0, stuckTimer: 0, wrongWayTimer: 0,
     lap: 0, lapStartTime: 0, lastLapTime: 0, bestLapTime: 0, lapTimes: [], sector: 0,
-    sectorStart: 0, lastSectorTime: 0, finished: false, finishTime: 0, position: 0, gridPosition: 0,
+    sectorStart: 0, lastSectorTime: 0, finished: false, flagged: false, flagLapsDown: 0, finishTime: 0, position: 0, gridPosition: 0,
     overtakes: 0, contacts: 0, wallHits: 0, offTrackTime: 0, resets: 0, topSpeed: 0,
     lastContactTime: -10, compound: 'medium', nextCompound: 'medium',
     // collisions and accidents (see collision-tuning.js): `clock` is the car's own simulation time,
