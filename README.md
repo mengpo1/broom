@@ -53,7 +53,7 @@ en écran partagé (haut/bas ou gauche/droite). 18 circuits originaux, 16 advers
 ## Contenu du dépôt
 
 ```
-index.html            le jeu autonome (construit depuis src/), 1 112 114 octets
+index.html            le jeu autonome (construit depuis src/), 1 121 423 octets
 race-replay.mp4       démonstration, 60 s, 2560x1440, 60 i/s (enregistrée avant le travail sur les collisions)
 src/                  sources (voir docs/architecture/overview.md)
 tests/                tests automatisés (Node et navigateur)
@@ -70,6 +70,7 @@ work/
                       au ralenti avec son schéma vu de dessus (wheel-contact.mp4)
     comparison/       roues (avant / après, jusqu'à la vitesse maximale), trois écartements et trois hauteurs
                       des rétroviseurs (mirror-variants.jpg, mirror-heights.jpg)
+    audio/            les trois réglages du son du moteur, à écouter (engine-voicings.mp4, engine-voicing-*.mp3)
   benchmarks/         résultats bruts (JSON)
   reviews/            comptes rendus des critiques (revue artistique, revue des séquences de collision)
 references/           volontairement vide : aucune image de référence n'est embarquée par le jeu

@@ -41,7 +41,7 @@ message les touches de direction n'ont pas d'effet.
 | `3` | Accident violent E3 (262 km/h sur 188) | la voiture passe au-dessus de l'autre, retombe devant elle et sur le côté ; explosion, arrêt ; l'autre voiture longe l'épave sans la toucher ; redémarrage |
 | `4` | Panneau E5 | inchangé : envol sur le panneau, retombée 35 m plus loin, glissade |
 | `6` | Nez contre roue arrière (165 km/h sur 100) | plus d'écart qu'il n'en faut pour un saut, mais les carrosseries se touchent : tamponnage, la voiture reste au sol |
-| `7` | **Cas extrême** : le saut du cas 2, avec une troisième voiture qui fait ce qu'elle peut pour rester sous la vôtre | une voiture bleue roule à côté de vous ; au décollage elle se rabat sous votre voiture et freine avec elle. L'atterrissage attend un peu plus d'une demi-seconde, votre voiture ralentit davantage qu'elle (215 → 93 km/h) et se pose derrière elle, sur une place libre. En vue de derrière (`C`) on voit la voiture dessous |
+| `7` | **Cas extrême** : le saut du cas 2, avec une troisième voiture qui fait ce qu'elle peut pour rester sous la vôtre | une voiture bleue roule à côté de vous ; au décollage elle se rabat sous votre voiture et freine avec elle. L'atterrissage attend une demi-seconde, votre voiture ralentit davantage qu'elle (215 → 96 km/h) et se pose derrière elle, sur une place libre. En vue de derrière (`C`) on voit la voiture dessous |
 | `1` | Roue contre roue côte à côte (E2) | inchangé : frottement, pas de décollage |
 | `5` | Tamponnages (E4) | inchangé |
 
@@ -73,6 +73,39 @@ chromium --enable-features=Vulkan "file://$PWD/index.html#mirrors=c"
 
 `a` : hauteur de la PR #4 ; `b` : +2,5 cm (c'est aussi le jeu sans option) ; `c` : +5 cm.
 L'option se combine avec le banc : `index.html#lab=hop&mirrors=c`.
+
+### Son du moteur — trois réglages
+
+Demande du 15 décembre 2026 : un bruit moteur moins aigu. Trois réglages (`src/audio/audio-tuning.js`,
+`ENGINE_VOICINGS`) ; rien d'autre du son n'est changé, ni le régime du moteur ni le compte-tours.
+
+```bash
+chromium --enable-features=Vulkan "file://$PWD/index.html#engine=a"
+```
+
+```bash
+chromium --enable-features=Vulkan "file://$PWD/index.html#engine=b"
+```
+
+```bash
+chromium --enable-features=Vulkan "file://$PWD/index.html#engine=c"
+```
+
+| Réglage | Hauteur | Aigus | Allumage à plein régime | Centre du spectre à plein régime | Part du spectre au-dessus de 4 kHz |
+|---|---|---|---|---|---|
+| `a` : le premier réglage, jugé trop aigu | — | — | 1 125 Hz | 4 180 Hz | 36 % |
+| `b` : **le jeu sans option**, proposition | une tierce majeure plus bas (× 0,8) | adoucis | 900 Hz | 2 994 Hz | 26 % |
+| `c` : plus grave encore | une quinte plus bas (× 0,67) | nettement adoucis | 754 Hz | 2 411 Hz | 16 % |
+
+Mesuré sur le moteur du joueur seul, pleins gaz (`node work/scripts/engine-voicings.mjs`,
+`work/benchmarks/engine-voicings.json`). Le volume est le même à 5 % près à haut régime ; à bas
+régime `b` est 7 % moins fort et `c` 13 %. Les moteurs
+des autres voitures sont transposés de la même façon. **Ces chiffres disent qu'un réglage est
+plus grave et moins brillant, pas qu'il est agréable : c'est à juger à l'oreille.** Pour écouter
+sans lancer le jeu, les mêmes 14 secondes pour chaque réglage (ralenti, cinq rapports pleins gaz,
+lever de pied), moteur seul : `work/renders/audio/engine-voicings.mp4` (A, puis B, puis C, chacun
+sur son spectre) et `engine-voicing-a.mp3`, `-b.mp3`, `-c.mp3`. L'option se combine avec les
+autres : `index.html#lab=hop&engine=c`.
 
 ### Braquage
 
@@ -286,6 +319,8 @@ suites ».
    trajectoire de l'autre) et l'épave toujours traversable par les autres voitures.
 5. **L'écart avec la vidéo de référence** sur la position après le vol.
 6. **La hauteur des rétroviseurs** : A, B ou C.
+6 bis. **Le son du moteur** : `a` (premier réglage), `b` (proposé, dans le jeu) ou `c` (plus grave
+   encore) ; ou une valeur intermédiaire. Jamais écouté par un humain à ce stade.
 7. **Le braquage** : accepter le diagnostic (comportement normal à vitesse élevée) ; puis
    choisir entre ne rien changer, corriger seulement le dessin, ou ouvrir la conduite à haute
    vitesse (`steering-diagnosis.md` § D). Rien n'est modifié à ce stade : ni la physique de la
@@ -299,7 +334,10 @@ suites ».
 9. **Le dernier recours de l'attente en vol** (remise en piste après 3,5 s) : seule
    téléportation du jeu en vol. **Arbitré le 13 décembre 2026 : gardé**, et la marge d'une
    voiture seule élargie en portant l'écart de vitesse de 29 à 36 km/h (la limite reste 3,5 s) :
-   2,35 s au pire au lieu de 3,2 s. Deux voitures suffisent toujours à le provoquer.
+   2,56 s au pire au lieu de 3,17 s avec la recherche adverse du relecteur, refaite à 36 km/h
+   (2,35 s au lieu de 2,79 s avec celle du dépôt). Deux voitures peuvent toujours le provoquer
+   en pelotons hostiles ; la recherche à deux voitures du relecteur ne l'atteint plus (0 sur
+   4 000 essais, 9 à 29 km/h).
 10. **Le comportement pendant l'attente** : la voiture en vol ralentit ou garde son élan
     vivement (36 km/h en 0,08 s), peut reculer au-dessus d'une voiture presque arrêtée (elle
     est alors posée à l'arrêt), et reste dessinée au-dessus d'une autre pendant une à trois

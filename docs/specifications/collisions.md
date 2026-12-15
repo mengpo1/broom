@@ -668,25 +668,25 @@ pas (hors barrière), elle ne reprend pas plus de 33 km/h en l'air, et son atter
 met pas en attente plus de trois fois. **Chacun des six scénarios demandés échoue sur
 `dc8b823`** ; les tests ajoutés après chaque relecture échouent sur le commit relu.
 
-| Scénario | Sur `dc8b823` | Maintenant |
+| Scénario | Sur `dc8b823` | Maintenant (écart de 36 km/h) |
 |---|---|---|
-| Une troisième voiture se place sous la voiture en vol et freine avec elle jusqu'à l'arrêt, puis reste là | 4,3 s en l'air (saut) ; 5,3 s puis posée 1,6 m dans l'autre (accident) | attente de 0,6 s ; posée sur une place libre |
-| Une troisième voiture arrive par derrière pendant le vol et se cale dessous | 4,3 s en l'air | attente de 0,7 à 1,0 s |
-| Un peloton roule avec la voiture, occupe la place prévue, celle d'avant et celle d'après, et ralentit avec elle (3 et 5 voitures) | 4,3 s en l'air | attente de 0,5 à 1,6 s ; posée derrière le peloton, devant lui ou dans un intervalle |
-| La voiture franchie accélère et se maintient dessous | 4,3 s (saut), 5,3 s (accident) | attente de 0,8 à 1,1 s ; **le saut retombe derrière elle**, l'accident devant |
-| Contre une barrière (voiture en vol à 30 cm du rail), une voiture dessous | 4,3 s en l'air | attente de 1,0 s ; toujours à l'intérieur des barrières |
+| Une troisième voiture se place sous la voiture en vol et freine avec elle jusqu'à l'arrêt, puis reste là | 4,3 s en l'air (saut) ; 5,3 s puis posée 1,6 m dans l'autre (accident) | attente de 0,5 s ; posée sur une place libre |
+| Une troisième voiture arrive par derrière pendant le vol et se cale dessous | 4,3 s en l'air | attente de 0,5 à 0,8 s |
+| Un peloton roule avec la voiture, occupe la place prévue, celle d'avant et celle d'après, et ralentit avec elle (3 et 5 voitures) | 4,3 s en l'air | attente de 0,4 à 1,3 s ; posée derrière le peloton ou dans un intervalle |
+| La voiture franchie accélère et se maintient dessous | 4,3 s (saut), 5,3 s (accident) | attente de 0,7 à 0,9 s ; **le saut retombe derrière elle**, l'accident devant |
+| Contre une barrière (voiture en vol à 30 cm du rail), une voiture dessous | 4,3 s en l'air | attente de 0,8 s ; toujours à l'intérieur des barrières |
 | Deux décollages presque simultanés vers le même endroit | les deux volent ; l'une est posée 1,3 m dans l'autre | une seule décolle (l'autre contact reste un tamponnage) ; avec la place pour deux, les deux volent et retombent à 5,9 m l'une de l'autre |
-| Une voiture seule, 225 façons de rester dessous | 4,3 s en l'air | attente la plus longue : 1,65 s |
+| Une voiture seule, 225 façons de rester dessous | 4,3 s en l'air | attente la plus longue : 1,24 s |
 | Dernier recours : file de 25 voitures arrêtées, plus longue que ce que la voiture peut survoler | posée dans une voiture | remise en piste après 3,5 s, à côté de la file, dans aucune voiture |
-| Voiture qui rampe à 18 km/h sous une voiture en vol très lente | — | la voiture en vol recule de dessus (8 km/h), est posée à l'arrêt, repart ; frein tenu ou aucune pédale : comportement d'une voiture ordinaire |
-| Deux vols qui attendent l'un au-dessus de l'autre | (n'attendaient pas l'un pour l'autre) | la première décollée passe la première ; vitesses de −29 à 130 km/h (l'une recule un instant ; plusieurs milliers de m/s avant la correction de l'emballement) |
+| Voiture qui rampe à 18 km/h sous une voiture en vol très lente | — | la voiture en vol recule de dessus (15 km/h au plus), est posée à l'arrêt, repart ; frein tenu ou aucune pédale : comportement d'une voiture ordinaire |
+| Deux vols qui attendent l'un au-dessus de l'autre | (n'attendaient pas l'un pour l'autre) | la première décollée passe la première ; vitesses de −36 à 130 km/h (l'une recule un instant ; plusieurs milliers de m/s avant la correction de l'emballement) |
 | Une voiture qui attend d'être remise en piste, ou dans l'entrée des stands, sur le lieu d'atterrissage | la voiture était posée dedans | l'atterrissage attend 0,2 s ; 45 sauts le long de l'entrée des stands, aucun posé dans la voiture |
-| Une voiture juste devant le lieu d'atterrissage freine à 3 g | — (une attente d'un pas) | une seule attente de 0,14 s, la voiture est laissée partir (25 attentes successives avant la correction de la seconde passe) |
+| Une voiture juste devant le lieu d'atterrissage freine à 3 g | — (une attente d'un pas) | une seule attente de 0,16 s, la voiture est laissée partir (25 attentes successives avant la correction de la seconde passe) |
 | Accident le long du muret des stands, quatre voitures en file dans la voie des stands | décollage, 0,86 s | décollage identique, 0,86 s, position finale identique à celle sans la file (décollage refusé avant la correction de la seconde passe) |
-| Une voiture seule : dépassée, elle accélère pour être laissée partir, freine, puis appuie sur la remise en piste sous la voiture en vol | — | attente de 2,43 s, posée à l'arrêt sur une place libre (dernier recours à 3,5 s avant la correction de la seconde passe) |
+| Une voiture seule : dépassée, elle accélère pour être laissée partir, freine, puis appuie sur la remise en piste sous la voiture en vol | — | attente de 2,30 s, posée à l'arrêt sur une place libre, avec la pire recette trouvée à 36 km/h (dernier recours à 3,5 s avant la correction de la seconde passe) |
 | Deux voitures tournent vers les stands, l'une décolle dans l'entrée et retombe dans la voie des stands, où 14 voitures sont en file | posée dans une voiture de la file | 12 vols : l'atterrissage attend, aucune voiture posée dans une autre (posée jusqu'à 1,09 m dans une voiture avant la correction de la troisième passe) |
 | Accident dans les 60 m avant le muret, retombée côté piste le long du muret, huit voitures de la voie des stands à 5 cm du muret (24 décollages) | décollage refusé dans 4 cas sur 24 (`52c2733`) | les 24 vols identiques à ceux sans la file : même durée, même position finale |
-| Une voiture seule s'arrête net (remise en piste) sous une voiture en vol qui file à 130 km/h | — | la voiture en vol continue et se pose devant, à 121 km/h, sans recul : attente de 2,16 s (3,45 s avec arrêt en l'air et retour en arrière avant la correction de la troisième passe) |
+| Une voiture seule s'arrête net (remise en piste) sous une voiture en vol qui file à 130 km/h | — | la voiture en vol continue et se pose devant, à 78 km/h, sans recul : attente de 2,10 s, avec la pire recette trouvée à 36 km/h (3,45 s avec arrêt en l'air et retour en arrière avant la correction de la troisième passe) |
 
 Le cas extrême est aussi au banc d'essai (`#lab=dessous`, touche `7`) et filmé :
 `work/renders/collisions/HOLDx.mp4` (vue de derrière), `HOLD.mp4` (cockpit), `HOLDslowx.mp4`
@@ -766,7 +766,7 @@ n'est pas conforme à la règle : c'est une exception à arbitrer.
 | 21 courses à 16 voitures, 3 tours | 5 | 3 | **2** : la voiture heurtée accélérait (écart de 59 et 62 km/h) ; posées 9 et 11 m en retrait de son nez |
 | 54 courses à 20 voitures, 2 tours | 34 | 14 | **20** : 7 sans attente, en courbe (la voiture vole tout droit, l'autre tourne : posée de 2,3 à 9,1 m sur le côté) ; 13 après une attente, la voiture heurtée accélérant ou restant dessous (posées de 2 à 30 m derrière) |
 | Banc, cas 2 et 3 (voiture heurtée à vitesse constante, ligne droite) | 2 | 2 | 0 |
-| Banc, cas 7 (une voiture reste dessous) | 1 | 0 | **1** : posée derrière la voiture qui s'est mise dessous, et 1,8 m en retrait de celle qu'elle a heurtée, à côté d'elle |
+| Banc, cas 7 (une voiture reste dessous) | 1 | 0 | **1** : posée derrière la voiture qui s'est mise dessous, et 1,0 m en retrait de celle qu'elle a heurtée, à côté d'elle |
 | Scénario « la voiture franchie accélère et se maintient dessous » | 6 | 3 (accident) | **3** (saut) |
 
 Avec `dc8b823` c'était 13 sur 36 dans les mêmes 54 courses : la proportion n'est pas nouvelle.
@@ -890,8 +890,11 @@ Ce que l'écart de 36 km/h change, mesuré : une voiture seule, au pire 2,35 s a
 lieu de 2,79 s (même recherche, 40 000 essais) ; pelotons hostiles, 99 attentes sur 100 sous
 2,43 s au lieu de 3,12 s et dernier recours 1 fois sur 4 663 vols au lieu de 3 ; reprise de
 vitesse en l'air jusqu'à 36 km/h (glissade) au lieu de 29 ; courses de l'ordinateur : mêmes
-temps de vainqueurs, aucune voiture posée dans une autre, aucun dernier recours. **Ce changement
-n'a pas été relu par un relecteur indépendant.**
+temps de vainqueurs, aucune voiture posée dans une autre, aucun dernier recours. Ce changement
+a été relu depuis, avec les corrections de la voie des stands (voir « Relecture des corrections
+de la quatrième passe ») ; les recherches adverses des relecteurs ont été refaites à 36 km/h le
+14 décembre (`tests.md` § 0 bis) : une voiture seule, 2,56 s au pire ; deux voitures adverses,
+aucun dernier recours sur 4 000 essais.
 
 ### Ce qui reste
 
@@ -931,8 +934,9 @@ n'a pas été relu par un relecteur indépendant.**
   lui-même, une voiture qui longe déjà le muret, est corrigé. Et une épave posée au nez du muret peut glisser dans
   une voiture de la file (constat 29), parce que les voitures des stands ne se heurtent pas.
 - **Une voiture seule** n'a pas atteint le dernier recours : 0,3 s de marge seulement à 29 km/h
-  (constats 19 et 27), environ 1,1 s à 36 km/h (2,35 s au pire sur 40 000 essais, voir « Le
-  dernier recours »).
+  (constats 19 et 27), environ 1 s à 36 km/h : 2,35 s au pire sur 40 000 essais de la
+  recherche du dépôt, 2,56 s sur 28 200 essais de celle du second relecteur, refaite le 14
+  décembre (voir « Le dernier recours »).
 - **Deux voitures en vol peuvent encore se croiser en l'air** quand l'une des deux attend
   (4 pelotons hostiles sur 1 000 ; 42 avant) : le plan l'évite au décollage, pas ensuite.
 - Une **épave** reste traversable par les autres voitures (inchangé, antérieur à ce travail).
