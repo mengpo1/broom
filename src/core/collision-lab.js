@@ -29,7 +29,7 @@ export const LAB_SCENARIOS = {
   // happen at about the same instant as in the accident below, for comparison.
   hop: { key: 'Digit2', circuit: 'kestrel-fields', me: { speed: 215, back: 28.4, side: -1.95 }, other: { speed: 150 }, steerTo: -1.95, steerFrom: 0, hold: 215, afterHold: 0.8, afterMove: 1.2, afterSide: -2.6, release: 'landing' },
   crash: { key: 'Digit3', circuit: 'kestrel-fields', me: { speed: 262, back: 34, side: -0.93 }, other: { speed: 188 }, steerTo: -0.93, steerFrom: 0, hold: 262, release: 'landing' },
-  board: { key: 'Digit4', circuit: 'hazelbrook', board: true, me: { speed: 245, back: 70 }, release: 'landing' },
+  board: { key: 'Digit4', circuit: 'hazelbrook', board: true, me: { speed: 268, back: 70 }, release: 'landing' },
   // a first contact at about 40 km/h of closing speed, then the follower comes back gently on the car ahead (5 km/h faster)
   bump: { key: 'Digit5', circuit: 'kestrel-fields', me: { speed: 146, back: 12, side: 0 }, other: { speed: 105 }, steerTo: 0, steerFrom: 0, hold: 146, afterBump: 5, release: 'bump' },
   // the nose on a rear wheel with more closing speed than the hop needs, under the speed of the accident: bodies touch,

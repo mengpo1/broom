@@ -8,6 +8,24 @@ l'image, pas la vitesse.
 
 ## 0 bis. Dernière exécution complète — sécurisation de la PR #8
 
+**Herbe et gravier freinent fortement, 15 décembre 2026** (`index.html`, 1 123 619 octets ;
+`gameplay.md` § 4, « Sorties de piste »). Changement de physique : le sol est lu sous chaque roue
+et l'herbe et le gravier freinent beaucoup plus. Sur ce build :
+
+| Suite | Commande | Résultat |
+|---|---|---|
+| Simulation et logique | `npm test` | **138 / 138** : les 136 précédents, dont 2 adaptés (E5 : voiture posée à 12 m du panneau au lieu de 25, l'herbe la ralentissant ; trafic : l'ordre des pilotes est vérifié sur trois courses au lieu d'une, le tirage seul échouant aussi sur l'ancien code avec la graine 6) ; 2 nouveaux dans `physics.test.mjs` (freinage herbe / gravier et sortie du gravier ; deux roues dans l'herbe) |
+| Sol, voiture seule | `node work/scripts/surface-measure.mjs` | tableau de `gameplay.md` § 4 |
+| Ordinateur hors piste | `node work/scripts/offroad-ai.mjs` | temps des vainqueurs inchangés ; remises en piste 22 → 3 (compétition Expert) et 39 → 7 (arcade Amateur) |
+| Pelotons denses | `dense-pack-races.mjs` | remises en piste 76 → 38 ; aucune voiture posée dans une autre ; envols par une voiture 32 → 46 (tirages différents) |
+| Stress des vols | `flight-wait-stress.mjs 3000` | compteurs de sécurité identiques (1 remise en piste, 0 posée dans une autre) |
+| Courses rejouées | même course deux fois (kestrel-fields, aurelia-parc) | empreintes identiques |
+| Navigateur ; modes de jeu ; banc | `npm run test:browser` ; `lab-check.mjs` | 13 / 13 ; FLOW OK ; 27 / 27 |
+| Séquence E5 | `collision-sequences.mjs E5` | choc à 237 km/h (banc lancé à 268 km/h) |
+
+**Rien n'a été essayé au volant.**
+
+
 **Son du moteur moins aigu, 15 décembre 2026** (`index.html`, 1 121 423 octets ; trois réglages,
 `lot5-validation.md` § 1). Seul le son change ; sur ce build :
 

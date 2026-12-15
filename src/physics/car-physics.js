@@ -4,8 +4,9 @@
 // in track coordinates (s along the centre line, d to the right of it).
 
 import { clamp, damp, moveToward, angleDiff, wrapAngle, lerp } from '../core/math.js';
-import { GRAVITY, gripLimit, powerFraction } from '../vehicles/car-spec.js';
-import { SURFACE, locateOnTrack, relativeS, sampleArray } from '../tracks/track-builder.js';
+import { GRAVITY, gripLimit, powerFraction, SURFACE_EFFECTS } from '../vehicles/car-spec.js';
+import { SURFACE, locateOnTrack, relativeS, sampleArray, surfaceAt } from '../tracks/track-builder.js';
+import { WHEEL_LAYOUT } from './wheel-contacts.js';
 import { COLLISION_TUNING } from './collision-tuning.js';
 
 // AIRBORNE: thrown in the air by a contact; WRECKED: stopped on the spot after a hard landing.
@@ -29,7 +30,7 @@ export function createCarState(index) {
     steer: 0, throttle: 0, brake: 0,
     inSteer: 0, inThrottle: 0, inBrake: 0, inShift: 0, inBoost: false, inReset: false,
     gear: 1, rpm: 0, shiftTimer: 0, reverse: false, reverseTimer: 0, limiter: false,
-    segIndex: -1, s: 0, d: 0, surface: SURFACE.ASPHALT, progress: 0, headingError: 0,
+    segIndex: -1, s: 0, d: 0, surface: SURFACE.ASPHALT, wheelSurfaces: [0, 0, 0, 0], progress: 0, headingError: 0,
     inPit: false, pitAuto: false, autoDrive: false, wantsPit: false, pitBoxS: 0, servicedThisVisit: false, removed: false, timingStarted: false, serviceTimer: 0, serviceTotal: 0, pitStops: 0,
     tyreWear: 0, fuel: 100, damage: 0, puncture: false, engineOut: false,
     boostHeat: 0, boostLock: 0, boosting: false,
@@ -247,19 +248,26 @@ export function steeringLock(params, absV, aMax) {
 function surfaceGrip(surface, profile) {
   switch (surface) {
     case SURFACE.KERB: return 0.94;
-    case SURFACE.GRASS: return profile.offroadGrip;
-    case SURFACE.GRAVEL: return profile.offroadGrip * 0.85;
+    case SURFACE.GRASS: return profile.offroadGrip * SURFACE_EFFECTS.grass.grip;
+    case SURFACE.GRAVEL: return profile.offroadGrip * SURFACE_EFFECTS.gravel.grip;
     default: return 1;
   }
 }
 
 function surfaceDrag(surface, profile, v) {
-  switch (surface) {
-    case SURFACE.GRASS: return (3 + 0.035 * v) * profile.offroadDrag;
-    case SURFACE.GRAVEL: return (7.5 + 0.07 * v) * profile.offroadDrag;
-    default: return 0;
-  }
+  const e = surface === SURFACE.GRASS ? SURFACE_EFFECTS.grass : surface === SURFACE.GRAVEL ? SURFACE_EFFECTS.gravel : null;
+  if (!e) return 0;
+  return Math.min(e.cap, e.base + e.linear * v + e.square * v * v) * profile.offroadDrag;
 }
+
+/** Grip and drag of the ground, as the mean over the four wheels (one wheel in the grass: a quarter of the grass). */
+function groundEffects(car, profile, v, out) {
+  let grip = 0, drag = 0;
+  for (let k = 0; k < 4; k++) { grip += surfaceGrip(car.wheelSurfaces[k], profile); drag += surfaceDrag(car.wheelSurfaces[k], profile, v); }
+  out.grip = grip / 4; out.drag = drag / 4;
+  return out;
+}
+const ground = { grip: 1, drag: 0 };
 
 /**
  * Advance one car by dt.
@@ -395,7 +403,8 @@ function stepDrive(car, track, dt, rules, emit) {
   let tyreFactor = 1 - 0.2 * car.tyreWear * car.tyreWear;
   if (car.puncture) tyreFactor *= 0.62;
   if (rules.damage) tyreFactor *= 1 - 0.12 * Math.min(1, car.damage);
-  const sGrip = surfaceGrip(car.surface, profile);
+  groundEffects(car, profile, absV, ground);
+  const sGrip = ground.grip;
   const aMax = gripLimit(p, absV, sGrip, tyreFactor);
 
   // ---- steering
@@ -478,7 +487,7 @@ function stepDrive(car, track, dt, rules, emit) {
     accel -= spec.engineBraking * Math.min(1, rpmFraction) * (1 - throttleIn);
   }
   const dragCoefficient = p.drag * (1 - 0.32 * car.draft) * (car.puncture ? 2.4 : 1) * (1 + (rules.damage ? 0.5 * car.damage : 0));
-  const resist = dragCoefficient * v * v + spec.rollingResistance + surfaceDrag(car.surface, profile, absV) + spec.slipScrub * Math.min(slip, 1.5);
+  const resist = dragCoefficient * v * v + spec.rollingResistance + ground.drag + spec.slipScrub * Math.min(slip, 1.5);
   accel -= Math.sign(v) * resist;
   accel -= GRAVITY * Math.sin(car.pitch);
 
@@ -550,6 +559,12 @@ function updateTrackFrame(car, track, dt) {
     else if (verge === 1 && ad > track.halfWidth + 3) car.surface = SURFACE.GRAVEL;
     else car.surface = SURFACE.GRASS;
   }
+  // the ground under each wheel (front right, front left, rear right, rear left), for grip and drag
+  const ce = Math.cos(car.headingError), se = Math.sin(car.headingError), W = WHEEL_LAYOUT;
+  car.wheelSurfaces[0] = surfaceAt(track, i, car.d + W.frontAxleX * se + W.frontTrack * ce);
+  car.wheelSurfaces[1] = surfaceAt(track, i, car.d + W.frontAxleX * se - W.frontTrack * ce);
+  car.wheelSurfaces[2] = surfaceAt(track, i, car.d + W.rearAxleX * se + W.rearTrack * ce);
+  car.wheelSurfaces[3] = surfaceAt(track, i, car.d + W.rearAxleX * se - W.rearTrack * ce);
   car.y = sampleArray(track, track.y, car.s);
   const grade = track.grade[i] * Math.cos(car.headingError);
   car.pitch = damp(car.pitch, Math.atan(grade), 20, dt);
