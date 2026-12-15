@@ -1119,7 +1119,7 @@ Scénarios rejoués dans la simulation par `node work/scripts/collision-comparis
 | | perte de vitesse sans tamponnage signalé | aucune relevée | aucune |
 | | piqué de la vue | 5 à 8 % | 6,5 % |
 | | décollage | non | non |
-| **E5** panneau | vitesse au choc | 240 km/h | 226 km/h dans le scénario de test (la voiture ralentit dans l'herbe avant) ; 242 km/h dans la séquence filmée |
+| **E5** panneau | vitesse au choc | 240 km/h | 226 km/h dans le scénario de test (la voiture ralentit dans l'herbe avant) ; 242 km/h dans la séquence filmée. Depuis le 15 décembre 2026 (herbe plus freinante, `gameplay.md` § 4) : test posé à 12 m du panneau, banc lancé à 268 km/h, choc à 237 km/h |
 | | durée du vol | ≈ 0,6 s (par analogie) | 0,60 s |
 | | atterrissage | 227 → 224 km/h | 196,5 → 196,1 km/h |
 | | explosion | non | non |

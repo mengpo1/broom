@@ -9,9 +9,9 @@ import { RULE_PRESETS } from '../../src/gameplay/rules.js';
 import { DRIVERS } from '../../src/vehicles/liveries.js';
 import { putBackOnTrack } from '../../src/physics/car-physics.js';
 
-function run(circuit, count, laps, rules = 'racing', difficulty = 'pro', watch = null) {
+function run(circuit, count, laps, rules = 'racing', difficulty = 'pro', watch = null, seed = 3) {
   const track = buildTrack(getCircuit(circuit));
-  const race = new Race({ track, laps, entries: DRIVERS.slice(0, count).map((driver) => ({ driver })), rules: RULE_PRESETS[rules], difficulty, seed: 3 });
+  const race = new Race({ track, laps, entries: DRIVERS.slice(0, count).map((driver) => ({ driver })), rules: RULE_PRESETS[rules], difficulty, seed });
   const counts = {};
   let steps = 0;
   while (race.phase !== RACE_PHASE.FINISHED && steps < 1800 / SIM_DT) {
@@ -57,10 +57,14 @@ test('traffic: overtakes happen, contacts are survived, the whole field finishes
     assert.ok(Number.isFinite(car.x) && Number.isFinite(car.z) && Number.isFinite(car.speed), 'state stays finite after contacts');
     assert.ok(car.resets <= 2, `resets ${car.resets}`);
   }
-  // faster rated drivers should on average finish ahead of slower ones
-  const order = race.classification().map((r) => DRIVERS.indexOf(r.driver));
-  const front = order.slice(0, 8).reduce((a, b) => a + b, 0) / 8, back = order.slice(8).reduce((a, b) => a + b, 0) / 8;
-  assert.ok(front < back, `front half is better rated (${front} vs ${back})`);
+  // faster rated drivers should on average finish ahead of slower ones. One race is a single draw (the halves
+  // differ by about one rank in a race, and either way on some seeds): the check pools three races.
+  let front = 0, back = 0;
+  for (const r of [race, run('hazelbrook', 16, 3, 'racing', 'pro', null, 4).race, run('hazelbrook', 16, 3, 'racing', 'pro', null, 5).race]) {
+    const order = r.classification().map((row) => DRIVERS.indexOf(row.driver));
+    front += order.slice(0, 8).reduce((a, b) => a + b, 0) / 24; back += order.slice(8).reduce((a, b) => a + b, 0) / 24;
+  }
+  assert.ok(front < back, `front half is better rated (${front.toFixed(2)} vs ${back.toFixed(2)})`);
 });
 
 test('difficulty levels change the pace', () => {
@@ -120,3 +124,27 @@ test('a computer car in the pit lane follows it whatever the rules: in arcade to
   for (let t = 0; t < 8; t += SIM_DT) { race.step(SIM_DT); race.eventCount = 0; if (car.inPit && relativeS(track, car.s) > pit.wallStartS) inLane = true; }
   assert.equal(inLane, false, 'arcade: a car nudged into the pit entry goes back to the track');
 });
+
+test('a computer car back from the grass lets a much faster car go by before it cuts back onto the road', () => {
+  // (the grass and the gravel now slow a car hard: it came back at about 115 km/h, cutting across at 20 to 25 degrees,
+  // in front of cars arriving at 250 km/h that could neither brake nor avoid it, and they were thrown in the air)
+  const track = buildTrack(getCircuit('hazelbrook')), hw = track.halfWidth;
+  const race = new Race({ track, laps: 3, entries: DRIVERS.slice(0, 2).map((driver) => ({ driver })), rules: RULE_PRESETS.arcade, difficulty: 'pro', seed: 5 });
+  while (race.phase === RACE_PHASE.COUNTDOWN) { race.step(SIM_DT); race.eventCount = 0; }
+  const [fast, slow] = race.cars;
+  const side = -track.pit.side;
+  putBackOnTrack(slow, track, 420, side * (hw + 1.6), null); slow.speed = 31; slow.gear = 3; slow.ghostTimer = 0;
+  putBackOnTrack(fast, track, 330, sampleLine(track, 330), null); fast.speed = 70; fast.gear = 5; fast.ghostTimer = 0;
+  let closest = 1e9, passed = null, back = null;
+  for (let t = 0; t < 8; t += SIM_DT) {
+    race.step(SIM_DT); race.eventCount = 0;
+    if (passed === null && fast.s > slow.s + 6) passed = t;                // (s, not progress: the cars were moved)
+    if (passed === null) closest = Math.min(closest, Math.abs(slow.d));
+    else if (back === null && Math.abs(slow.d) < hw) back = t;
+  }
+  assert.ok(passed !== null, 'the fast car went by');
+  assert.ok(closest > hw, `the slow car stayed off the road until then (closest ${closest.toFixed(2)} m from the centre, edge ${hw} m)`);
+  assert.ok(back !== null && back - passed < 4, `then it came back onto the road (${back === null ? 'never' : (back - passed).toFixed(1) + ' s later'})`);
+});
+
+function sampleLine(track, s) { return track.line[Math.floor(s / track.ds) % track.n]; }

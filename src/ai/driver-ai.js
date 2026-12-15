@@ -13,6 +13,10 @@ const pose = { x: 0, y: 0, z: 0, heading: 0, grade: 0 };
 const EDGE_MARGIN = 1.15;
 const SIDE_GAP = 2.1;          // lateral centre distance kept from a car alongside
 const PASS_GAP = 2.5;          // lateral centre distance targeted while overtaking
+// rejoining the road (see rejoinThreat): a car at least 14 m/s (50 km/h) faster, less than 2.5 s behind and not on the
+// far side of the road (more than 2 m beyond the centre line), is let by (below about 58 km/h a contact is a bump, not a launch);
+// meanwhile the car keeps its centre 2 to 3.5 m outside the edge (beyond a kerb, 1.5 m wide), for 3 s at most
+const REJOIN_CLOSING = 14, REJOIN_FAR_SIDE = 2, REJOIN_TIME = 2.5, REJOIN_LOOK_BACK = 120, REJOIN_EDGE = 2, REJOIN_WAIT_MAX = 3;
 const MISTAKE = { NONE: 0, LATE_BRAKE: 1, WIDE: 2, LIFT: 3 };
 
 export function createAiController(skill, seed) {
@@ -23,8 +27,23 @@ export function createAiController(skill, seed) {
     mistakeKind: MISTAKE.NONE, mistakeLeft: 0, mistakeSign: 1,
     mistakeTimer: 10 + rng.range(0, 40),
     startDelay: skill.reaction * rng.range(0.7, 1.3),
-    pitDecisionLap: -1, holdBrake: false,
+    pitDecisionLap: -1, holdBrake: false, rejoinWait: 0,
   };
+}
+
+/** Is a car coming along the road, much faster, close enough that cutting back in front of it would put us in its way? */
+function rejoinThreat(car, race) {
+  const track = race.track, half = track.length / 2;
+  for (const o of race.cars) {
+    if (o === car || o.removed || o.inPit || o.state !== CAR_STATE.RACING || Math.abs(o.d) > track.halfWidth + 1) continue;
+    if (Math.sign(car.d) * o.d < -REJOIN_FAR_SIDE) continue;     // (a car on the far side of the road is not in the way)
+    let ds = o.s - car.s;
+    if (ds > half) ds -= track.length; else if (ds < -half) ds += track.length;
+    if (ds > 3 || ds < -REJOIN_LOOK_BACK) continue;
+    const closing = o.speed - car.speed * Math.cos(car.headingError);
+    if (closing > REJOIN_CLOSING && -ds < closing * REJOIN_TIME) return true;
+  }
+  return false;
 }
 
 function nextMistakeDelay(ai) {
@@ -132,7 +151,21 @@ export function updateAiController(ai, car, race, dt) {
   if (Math.abs(ai.offset) > 1 && Math.abs(track.lineKappa[car.segIndex]) > 0.004) {
     vTarget *= 1 - Math.min(0.06, Math.abs(ai.offset) * 0.012);
   }
-  if (car.surface === SURFACE.GRASS || car.surface === SURFACE.GRAVEL) vTarget = Math.min(vTarget, 32);
+  if (car.surface === SURFACE.GRASS || car.surface === SURFACE.GRAVEL) {
+    vTarget = Math.min(vTarget, 32);
+    // Back from the grass or the gravel: a car coming much faster along the road is let by first. The car runs
+    // along the edge, still off the road, instead of cutting across in front of it, for a few seconds at most.
+    // (not while it is still heading away from the road: it first turns back as usual; and not for the player's car
+    // when the computer drives it, in a demonstration or a test: a player does as they please)
+    if (!car.inPit && !car.isHuman && ai.rejoinWait < REJOIN_WAIT_MAX && Math.sign(car.d) * car.headingError < 0.15 && rejoinThreat(car, race)) {
+      const side = Math.sign(car.d), keep = hw + REJOIN_EDGE;
+      if (side * dTarget < keep) {
+        dTarget = side * Math.max(keep, Math.min(side * car.d, keep + 1.5));
+        // (the time counts only while the car is actually held near the edge, not while it is still far out)
+        if (side * car.d < keep + 1.5) ai.rejoinWait += dt;
+      }
+    }
+  } else if (car.surface !== SURFACE.KERB) ai.rejoinWait = 0;    // (a kerb on the way back does not start a new wait)
 
   // ---- pit lane routing
   const pit = track.pit;

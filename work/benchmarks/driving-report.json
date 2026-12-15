@@ -1,12 +1,12 @@
 {
-  "date": "2026-12-14T22:00:54.086Z",
+  "date": "2026-12-15T08:30:23.337Z",
   "profiles": {
     "arcade": {
       "zeroTo100": 1.89,
       "zeroTo200": 3.85,
       "zeroTo300": 8.97,
       "quarterMile": 7.98,
-      "topSpeedKmh": 322,
+      "topSpeedKmh": 321,
       "brake100": {
         "distance": 17.4,
         "time": 1.3
