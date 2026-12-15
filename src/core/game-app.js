@@ -73,6 +73,7 @@ export class GameApp {
     this.renderer = new Renderer(this.gpu, { sampleCount: this.quality.sampleCount, carLayers: CAR_ANGLES * 2 });
     this.renderer.init();
     this.art = new ArtLibrary(this.renderer);
+    await this.art.loadArtwork();      // hand-drawn images built into the page (none: nothing changes)
     await this.art.buildCars(options.onProgress || null);
     this.art.setLiveries(ALL_TEAMS);
     if (options.registerArt) options.registerArt(this.art, this);
