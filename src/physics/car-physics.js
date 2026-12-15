@@ -68,6 +68,7 @@ export function placeCar(car, track, s, d) {
   car.gear = 1; car.reverse = false; car.slip = 0; car.wheelspin = 0;
   car.prevX = car.x; car.prevY = car.y; car.prevZ = car.z; car.prevHeading = car.heading; car.prevPitch = car.pitch;
   car.headingError = 0;
+  readWheelSurfaces(car, track, i);                    // (a car moved elsewhere does not keep the ground it left)
 }
 
 export function startSpin(car, impact, direction, emit) {
@@ -559,15 +560,19 @@ function updateTrackFrame(car, track, dt) {
     else if (verge === 1 && ad > track.halfWidth + 3) car.surface = SURFACE.GRAVEL;
     else car.surface = SURFACE.GRASS;
   }
-  // the ground under each wheel (front right, front left, rear right, rear left), for grip and drag
+  readWheelSurfaces(car, track, i);
+  car.y = sampleArray(track, track.y, car.s);
+  const grade = track.grade[i] * Math.cos(car.headingError);
+  car.pitch = damp(car.pitch, Math.atan(grade), 20, dt);
+}
+
+/** The ground under each wheel (front right, front left, rear right, rear left), for grip and drag. */
+function readWheelSurfaces(car, track, i) {
   const ce = Math.cos(car.headingError), se = Math.sin(car.headingError), W = WHEEL_LAYOUT;
   car.wheelSurfaces[0] = surfaceAt(track, i, car.d + W.frontAxleX * se + W.frontTrack * ce);
   car.wheelSurfaces[1] = surfaceAt(track, i, car.d + W.frontAxleX * se - W.frontTrack * ce);
   car.wheelSurfaces[2] = surfaceAt(track, i, car.d + W.rearAxleX * se + W.rearTrack * ce);
   car.wheelSurfaces[3] = surfaceAt(track, i, car.d + W.rearAxleX * se - W.rearTrack * ce);
-  car.y = sampleArray(track, track.y, car.s);
-  const grade = track.grade[i] * Math.cos(car.headingError);
-  car.pitch = damp(car.pitch, Math.atan(grade), 20, dt);
 }
 
 function wallBounce(car, track, side, penetration, rules, emit) {

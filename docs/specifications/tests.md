@@ -23,6 +23,14 @@ et l'herbe et le gravier freinent beaucoup plus. Sur ce build :
 | Navigateur ; modes de jeu ; banc | `npm run test:browser` ; `lab-check.mjs` | 13 / 13 ; FLOW OK ; 27 / 27 |
 | Séquence E5 | `collision-sequences.mjs E5` | choc à 237 km/h (banc lancé à 268 km/h) |
 
+Relecture indépendante (même jour) : rien de grave. Moyens, laissés au propriétaire : en peloton,
+plus de voitures projetées (envols 37 → 46, sauts 6 → 13), surtout en heurtant une voiture qui
+revient de l'herbe à 100-150 km/h ; les envols sur un panneau n'arrivent plus en course (5 → 0).
+Mineurs : roues lues une étape en retard après un déplacement (corrigé : `placeCar` relit le sol) ;
+la lecture par roue prend le segment du centre et ignore la courbure (1,6 % des roues lisent la
+matière voisine) ; une voiture crevée et abîmée peut ramper à 8 km/h dans le gravier, ou y rester
+arrêtée jusqu'à la remise en piste automatique (avant, toute voiture y restait bloquée).
+
 **Rien n'a été essayé au volant.**
 
 
