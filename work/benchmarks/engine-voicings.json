@@ -1,0 +1,360 @@
+{
+ "note": "player engine alone (10 cylinders), rendered offline; what a voicing measures, not how it sounds to a person. Offline renders are not bit-reproducible: figures can move in the last digit",
+ "usedByTheGame": "b",
+ "voicings": {
+  "a": {
+   "values": {
+    "engine": {
+     "pitch": 1,
+     "sawOn": 0.42,
+     "toneOpen": 5200,
+     "toneTrackOn": 6,
+     "formantBase": 1250,
+     "formantRange": 1300,
+     "formantGain": 10,
+     "barkLevel": 0.5,
+     "barkMax": 3400,
+     "intakeBase": 1700,
+     "intakeRange": 2600
+    },
+    "opponents": {
+     "toneThrottle": 7500
+    }
+   },
+   "firingFrequencyAtFullRevsHz": 1125,
+   "steady": [
+    {
+     "rpm": 3500,
+     "throttle": 0,
+     "strongestPartialHz": 291,
+     "centroidHz": 531,
+     "shareAbove2kHz": 0.014,
+     "shareAbove4kHz": 0.003,
+     "rms": 0.0305,
+     "peak": 0.1,
+     "errors": 0
+    },
+    {
+     "rpm": 4500,
+     "throttle": 1,
+     "strongestPartialHz": 377,
+     "centroidHz": 1832,
+     "shareAbove2kHz": 0.259,
+     "shareAbove4kHz": 0.115,
+     "rms": 0.1325,
+     "peak": 0.307,
+     "errors": 0
+    },
+    {
+     "rpm": 7000,
+     "throttle": 1,
+     "strongestPartialHz": 581,
+     "centroidHz": 2530,
+     "shareAbove2kHz": 0.415,
+     "shareAbove4kHz": 0.186,
+     "rms": 0.1429,
+     "peak": 0.333,
+     "errors": 0
+    },
+    {
+     "rpm": 9000,
+     "throttle": 1,
+     "strongestPartialHz": 748,
+     "centroidHz": 3051,
+     "shareAbove2kHz": 0.536,
+     "shareAbove4kHz": 0.244,
+     "rms": 0.1477,
+     "peak": 0.349,
+     "errors": 0
+    },
+    {
+     "rpm": 11000,
+     "throttle": 1,
+     "strongestPartialHz": 915,
+     "centroidHz": 3564,
+     "shareAbove2kHz": 0.606,
+     "shareAbove4kHz": 0.301,
+     "rms": 0.1528,
+     "peak": 0.353,
+     "errors": 0
+    },
+    {
+     "rpm": 12500,
+     "throttle": 1,
+     "strongestPartialHz": 2078,
+     "centroidHz": 3926,
+     "shareAbove2kHz": 0.719,
+     "shareAbove4kHz": 0.347,
+     "rms": 0.1566,
+     "peak": 0.362,
+     "errors": 0
+    },
+    {
+     "rpm": 13500,
+     "throttle": 1,
+     "strongestPartialHz": 2245,
+     "centroidHz": 4180,
+     "shareAbove2kHz": 0.747,
+     "shareAbove4kHz": 0.362,
+     "rms": 0.1597,
+     "peak": 0.367,
+     "errors": 0
+    },
+    {
+     "rpm": 9000,
+     "throttle": 0,
+     "strongestPartialHz": 748,
+     "centroidHz": 870,
+     "shareAbove2kHz": 0.099,
+     "shareAbove4kHz": 0.012,
+     "rms": 0.0403,
+     "peak": 0.222,
+     "errors": 0
+    }
+   ],
+   "sample": {
+    "seconds": 14,
+    "peak": 0.362,
+    "rms": 0.128,
+    "centroidAtFullThrottleHz": 3858,
+    "errors": 0
+   }
+  },
+  "b": {
+   "values": {
+    "engine": {
+     "pitch": 0.8,
+     "sawOn": 0.34,
+     "toneOpen": 3000,
+     "toneTrackOn": 3.5,
+     "formantBase": 1050,
+     "formantRange": 1000,
+     "formantGain": 7,
+     "barkLevel": 0.45,
+     "barkMax": 2700,
+     "intakeBase": 1400,
+     "intakeRange": 2100
+    },
+    "opponents": {
+     "toneThrottle": 6000
+    }
+   },
+   "firingFrequencyAtFullRevsHz": 900,
+   "steady": [
+    {
+     "rpm": 3500,
+     "throttle": 0,
+     "strongestPartialHz": 231,
+     "centroidHz": 464,
+     "shareAbove2kHz": 0.011,
+     "shareAbove4kHz": 0.002,
+     "rms": 0.0297,
+     "peak": 0.104,
+     "errors": 0
+    },
+    {
+     "rpm": 4500,
+     "throttle": 1,
+     "strongestPartialHz": 301,
+     "centroidHz": 1290,
+     "shareAbove2kHz": 0.172,
+     "shareAbove4kHz": 0.05,
+     "rms": 0.1228,
+     "peak": 0.293,
+     "errors": 0
+    },
+    {
+     "rpm": 7000,
+     "throttle": 1,
+     "strongestPartialHz": 463,
+     "centroidHz": 1777,
+     "shareAbove2kHz": 0.294,
+     "shareAbove4kHz": 0.095,
+     "rms": 0.141,
+     "peak": 0.305,
+     "errors": 0
+    },
+    {
+     "rpm": 9000,
+     "throttle": 1,
+     "strongestPartialHz": 598,
+     "centroidHz": 2173,
+     "shareAbove2kHz": 0.389,
+     "shareAbove4kHz": 0.143,
+     "rms": 0.1462,
+     "peak": 0.316,
+     "errors": 0
+    },
+    {
+     "rpm": 11000,
+     "throttle": 1,
+     "strongestPartialHz": 732,
+     "centroidHz": 2539,
+     "shareAbove2kHz": 0.488,
+     "shareAbove4kHz": 0.194,
+     "rms": 0.1506,
+     "peak": 0.336,
+     "errors": 0
+    },
+    {
+     "rpm": 12500,
+     "throttle": 1,
+     "strongestPartialHz": 1663,
+     "centroidHz": 2811,
+     "shareAbove2kHz": 0.534,
+     "shareAbove4kHz": 0.234,
+     "rms": 0.1515,
+     "peak": 0.347,
+     "errors": 0
+    },
+    {
+     "rpm": 13500,
+     "throttle": 1,
+     "strongestPartialHz": 899,
+     "centroidHz": 2994,
+     "shareAbove2kHz": 0.549,
+     "shareAbove4kHz": 0.255,
+     "rms": 0.1528,
+     "peak": 0.347,
+     "errors": 0
+    },
+    {
+     "rpm": 9000,
+     "throttle": 0,
+     "strongestPartialHz": 598,
+     "centroidHz": 762,
+     "shareAbove2kHz": 0.063,
+     "shareAbove4kHz": 0.006,
+     "rms": 0.0412,
+     "peak": 0.237,
+     "errors": 0
+    }
+   ],
+   "sample": {
+    "seconds": 14,
+    "peak": 0.35,
+    "rms": 0.1249,
+    "centroidAtFullThrottleHz": 2757,
+    "errors": 0
+   }
+  },
+  "c": {
+   "values": {
+    "engine": {
+     "pitch": 0.67,
+     "sawOn": 0.28,
+     "toneOpen": 2200,
+     "toneTrackOn": 3,
+     "formantBase": 900,
+     "formantRange": 800,
+     "formantGain": 5,
+     "barkLevel": 0.4,
+     "barkMax": 2200,
+     "intakeBase": 1200,
+     "intakeRange": 1700
+    },
+    "opponents": {
+     "toneThrottle": 5000
+    }
+   },
+   "firingFrequencyAtFullRevsHz": 754,
+   "steady": [
+    {
+     "rpm": 3500,
+     "throttle": 0,
+     "strongestPartialHz": 194,
+     "centroidHz": 425,
+     "shareAbove2kHz": 0.009,
+     "shareAbove4kHz": 0.002,
+     "rms": 0.0291,
+     "peak": 0.107,
+     "errors": 0
+    },
+    {
+     "rpm": 4500,
+     "throttle": 1,
+     "strongestPartialHz": 253,
+     "centroidHz": 1029,
+     "shareAbove2kHz": 0.122,
+     "shareAbove4kHz": 0.026,
+     "rms": 0.1155,
+     "peak": 0.288,
+     "errors": 0
+    },
+    {
+     "rpm": 7000,
+     "throttle": 1,
+     "strongestPartialHz": 388,
+     "centroidHz": 1396,
+     "shareAbove2kHz": 0.212,
+     "shareAbove4kHz": 0.048,
+     "rms": 0.1392,
+     "peak": 0.303,
+     "errors": 0
+    },
+    {
+     "rpm": 9000,
+     "throttle": 1,
+     "strongestPartialHz": 501,
+     "centroidHz": 1728,
+     "shareAbove2kHz": 0.306,
+     "shareAbove4kHz": 0.08,
+     "rms": 0.1449,
+     "peak": 0.312,
+     "errors": 0
+    },
+    {
+     "rpm": 11000,
+     "throttle": 1,
+     "strongestPartialHz": 614,
+     "centroidHz": 2040,
+     "shareAbove2kHz": 0.368,
+     "shareAbove4kHz": 0.11,
+     "rms": 0.1492,
+     "peak": 0.318,
+     "errors": 0
+    },
+    {
+     "rpm": 12500,
+     "throttle": 1,
+     "strongestPartialHz": 694,
+     "centroidHz": 2269,
+     "shareAbove2kHz": 0.452,
+     "shareAbove4kHz": 0.149,
+     "rms": 0.1523,
+     "peak": 0.328,
+     "errors": 0
+    },
+    {
+     "rpm": 13500,
+     "throttle": 1,
+     "strongestPartialHz": 754,
+     "centroidHz": 2411,
+     "shareAbove2kHz": 0.464,
+     "shareAbove4kHz": 0.162,
+     "rms": 0.1544,
+     "peak": 0.342,
+     "errors": 0
+    },
+    {
+     "rpm": 9000,
+     "throttle": 0,
+     "strongestPartialHz": 501,
+     "centroidHz": 684,
+     "shareAbove2kHz": 0.048,
+     "shareAbove4kHz": 0.005,
+     "rms": 0.0434,
+     "peak": 0.24,
+     "errors": 0
+    }
+   ],
+   "sample": {
+    "seconds": 14,
+    "peak": 0.341,
+    "rms": 0.1241,
+    "centroidAtFullThrottleHz": 2216,
+    "errors": 0
+   }
+  }
+ }
+}

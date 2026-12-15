@@ -1,6 +1,29 @@
 // Tunable numbers of the procedural audio engine. Levels are linear gains, times are seconds,
 // frequencies are hertz. Nothing here is measured from a real car: these are design choices.
 
+// Voicing of the engines: how high and how bright they sound. The first voicing ("a") was found too shrill by the
+// player: its firing frequency reaches 1125 Hz at full revs and three quarters of its spectrum lie above 2 kHz. Three
+// variants await the player's ear (index.html#engine=a, b or c: a development option, not a setting); the game uses
+// ENGINE_VOICING_DEFAULT. `pitch` transposes every engine: it is the sound of a given engine speed that changes, not
+// the engine speed (0.8: a major third lower; 0.67: a fifth lower). The other values are the treble of the player's
+// engine on the throttle (the saw at the firing frequency, the low-pass, the presence peak, the exhaust bark, the
+// intake noise) and of the other cars. What each one measures: work/benchmarks/engine-voicings.json.
+export const ENGINE_VOICINGS = {
+  a: {
+    engine: { pitch: 1, sawOn: 0.42, toneOpen: 5200, toneTrackOn: 6, formantBase: 1250, formantRange: 1300, formantGain: 10, barkLevel: 0.5, barkMax: 3400, intakeBase: 1700, intakeRange: 2600 },
+    opponents: { toneThrottle: 7500 },
+  },
+  b: {
+    engine: { pitch: 0.8, sawOn: 0.34, toneOpen: 3000, toneTrackOn: 3.5, formantBase: 1050, formantRange: 1000, formantGain: 7, barkLevel: 0.45, barkMax: 2700, intakeBase: 1400, intakeRange: 2100 },
+    opponents: { toneThrottle: 6000 },
+  },
+  c: {
+    engine: { pitch: 0.67, sawOn: 0.28, toneOpen: 2200, toneTrackOn: 3, formantBase: 900, formantRange: 800, formantGain: 5, barkLevel: 0.4, barkMax: 2200, intakeBase: 1200, intakeRange: 1700 },
+    opponents: { toneThrottle: 5000 },
+  },
+};
+export const ENGINE_VOICING_DEFAULT = 'b';
+
 export const AUDIO_TUNING = {
   mix: {
     volumeCurve: 2,            // exponent applied to the 0..1 volume settings (2 = perceptual)
@@ -26,7 +49,7 @@ export const AUDIO_TUNING = {
     rpmIdle: 3500,
     rpmMax: 13500,
     rpmFloor: 700,             // below this the engine is considered stopped
-    cylinders: [10, 12],       // player 1 / player 2: firing frequency = rpm / 60 * cylinders / 2
+    cylinders: [10, 12],       // player 1 / player 2: firing frequency = rpm / 60 * cylinders / 2 (times the pitch of the voicing)
     firingPartials: [1, 0.62, 0.42, 0.27, 0.17, 0.1],      // harmonics of the firing frequency
     halfPartials: [0.4, 0.24, 0.15, 0.1, 0.06, 0.04],      // odd multiples of half the firing frequency (bank to bank)
     roughness: 0.05,           // level of every other half engine order (cylinder to cylinder differences)
@@ -36,20 +59,19 @@ export const AUDIO_TUNING = {
     levelOff: 0.55,            // closed throttle level relative to full throttle
     levelIdle: 0.55,           // idle rpm level relative to the limiter
     waveOff: 0.5, waveOn: 0.62,     // engine-order wavetable (fundamental = one 4-stroke cycle)
-    sawOff: 0.1, sawOn: 0.42,       // saw at the firing frequency (the scream)
+    sawOff: 0.1,                    // saw at the firing frequency (the scream); on the throttle: sawOn, in the voicing
     growlOff: 0.2, growlOn: 0.3,    // saw at half the firing frequency (fades as the revs rise)
     subLevel: 0.2,                  // square at engine order 1 (mechanical body)
     sawDetune: 1.004, growlDetune: 0.995,
     driveOff: 0.9, driveOn: 2.4,    // gain in front of the distortion, closed / open throttle
     driveAsymmetry: 0.22,           // even harmonics of the distortion curve
     toneClosed: 500, toneTrackOff: 1.6,   // low-pass closed throttle: toneClosed + firing * toneTrackOff
-    toneOpen: 5200, toneTrackOn: 6,       // low-pass open throttle: toneOpen + firing * toneTrackOn
-    toneMax: 13000,
+    toneMax: 13000,                       // low-pass open throttle: toneOpen + firing * toneTrackOn (in the voicing)
     bodyFrequency: 360, bodyGain: 5,      // fixed exhaust resonance (peaking, dB)
-    formantBase: 1250, formantRange: 1300, formantQ: 1.3, formantGain: 10,  // presence peak, dB at full throttle
-    barkLevel: 0.5, barkQ: 1.4, barkMin: 800, barkMax: 3400,  // band-pass at twice the firing frequency, opens with throttle
+    formantQ: 1.3,             // presence peak: formantBase + formantRange * revs, formantGain dB at full throttle (in the voicing)
+    barkQ: 1.4, barkMin: 800,  // band-pass at twice the firing frequency, opens with throttle (barkLevel, barkMax: in the voicing)
     raspLevel: 0.2,            // noise mixed in front of the distortion (rasp)
-    intakeLevel: 0.2, intakeBase: 1700, intakeRange: 2600, intakeQ: 1.3,
+    intakeLevel: 0.2, intakeQ: 1.3,   // intake noise: band at intakeBase + intakeRange * revs (in the voicing)
     burbleLevel: 4, burbleRate: 26, burbleFrequency: 330, burbleMinRev: 0.22,   // rate: pops per second
     flutterCents: 7,           // slow random pitch flutter
     limiterRate: 23,           // stutter frequency when on the rev limiter
@@ -59,6 +81,7 @@ export const AUDIO_TUNING = {
     shiftDipCents: 170,        // pitch dip of an upshift
     shiftBlipCents: 230,       // throttle blip of a downshift
     turboLevel: 0.12, turboBase: 2900, turboRange: 3400, turboSpool: 0.16, turboNoise: 0.9,
+    ...ENGINE_VOICINGS[ENGINE_VOICING_DEFAULT].engine,
   },
 
   opponents: {
@@ -77,9 +100,10 @@ export const AUDIO_TUNING = {
     dopplerScale: 2.2,         // exaggeration of the relative speed
     dopplerMin: 0.72, dopplerMax: 1.36,
     dopplerSoftness: 36,       // m^2, softens the pitch flip while passing
-    toneBase: 1300, toneThrottle: 7500, toneBehind: 0.55, toneDistance: 0.012, aheadSoftness: 8,
+    toneBase: 1300, toneBehind: 0.55, toneDistance: 0.012, aheadSoftness: 8,   // (toneThrottle: in the voicing)
     panWidth: 3.5, panDepth: 0.12, panAmount: 0.95,
     shiftCut: 0.3, shiftCutTime: 0.07,
+    ...ENGINE_VOICINGS[ENGINE_VOICING_DEFAULT].opponents,
   },
 
   wind: {
@@ -138,3 +162,12 @@ export const AUDIO_TUNING = {
     panWidth: 5,
   },
 };
+
+/** Use one of the engine voicings (see ENGINE_VOICINGS). Returns false, and changes nothing, for an unknown name. */
+export function selectEngineVoicing(name) {
+  const voicing = ENGINE_VOICINGS[String(name).toLowerCase()];
+  if (!voicing) return false;
+  Object.assign(AUDIO_TUNING.engine, voicing.engine);
+  Object.assign(AUDIO_TUNING.opponents, voicing.opponents);
+  return true;
+}

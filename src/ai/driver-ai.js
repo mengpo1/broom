@@ -138,7 +138,9 @@ export function updateAiController(ai, car, race, dt) {
   const pit = track.pit;
   const rel = relativeS(track, car.s);
   decidePitStop(ai, car, race, rel);
-  if (race.rules.pitStops && (car.wantsPit || car.inPit)) {
+  // (a car in the pit lane, alongside the wall, follows it whatever the rules: one put back there, or come down there
+  // after a flight. Without pit stops a car only nudged into the pit entry, before the wall, goes back to the track)
+  if ((race.rules.pitStops && (car.wantsPit || car.inPit)) || (car.inPit && rel >= pit.wallStartS)) {
     const edgeD = pit.side * (hw - 1.7), laneD = pit.side * pit.laneD;
     const relLook = rel + look * 0.8;
     if (car.wantsPit && !car.inPit && rel > pit.entryS - 230 && rel < pit.entryS) {

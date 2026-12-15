@@ -1,0 +1,132 @@
+{
+ "note": "packs of 5 to 12 cars on a straight, drivers drawn at random (about a quarter of them doing what they can to stay under the car in flight), one car thrown in the air per pack; seeded, simulation only",
+ "limits": {
+  "flightWaitMax": 3.5,
+  "flightYieldSpeed": 10
+ },
+ "total": {
+  "packs": 1000,
+  "flights": 1571,
+  "hops": 703,
+  "accidents": 868,
+  "waited": 306,
+  "putBack": 0,
+  "setDownInACar": 0,
+  "drivenThroughAfter": 0,
+  "touchingAfter": 52,
+  "offVelocity": 0,
+  "notEnded": 0,
+  "stillUpAtTheEnd": 5,
+  "longestWait": 2.84,
+  "longestFlight": 3.69,
+  "wreckDrivenThrough": 347,
+  "twoInTheAir": 4,
+  "landedBehind": 42,
+  "fasterThanAtTakeOff": 0,
+  "notANumber": 0,
+  "waitedAndLostOver30KmhInAStep": 0,
+  "largestLossInAStepKmh": 4,
+  "waitedAndTookBackOver7Kmh": 45,
+  "mostSpeedTakenBackKmh": 36,
+  "flewBackwards": 29,
+  "furthestBackwardsM": 14.2,
+  "beganToWaitMoreThanTwice": 1,
+  "mostTimesALandingBeganToWait": 3
+ },
+ "waitSeconds": {
+  "median": 0.33,
+  "p90": 1.15,
+  "p99": 2.53,
+  "longest": 2.84
+ },
+ "toLookAt": [
+  {
+   "pack": 29,
+   "cars": 11,
+   "car": 0,
+   "kind": "hop",
+   "seconds": 3.08,
+   "waited": 2.53,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0.02
+  },
+  {
+   "pack": 159,
+   "cars": 11,
+   "car": 0,
+   "kind": "hop",
+   "seconds": 2.58,
+   "waited": 2.07,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0.01
+  },
+  {
+   "pack": 228,
+   "cars": 10,
+   "car": 0,
+   "kind": "accident",
+   "seconds": 3.4,
+   "waited": 2.55,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0
+  },
+  {
+   "pack": 430,
+   "cars": 9,
+   "car": 0,
+   "kind": "accident",
+   "seconds": 3.69,
+   "waited": 2.84,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0
+  },
+  {
+   "pack": 536,
+   "cars": 11,
+   "car": 0,
+   "kind": "hop",
+   "seconds": 2.83,
+   "waited": 2.29,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0.02
+  },
+  {
+   "pack": 579,
+   "cars": 9,
+   "car": 0,
+   "kind": "accident",
+   "seconds": 3.67,
+   "waited": 2.82,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0
+  },
+  {
+   "pack": 926,
+   "cars": 8,
+   "car": 0,
+   "kind": "hop",
+   "seconds": 2.62,
+   "waited": 2.17,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0
+  },
+  {
+   "pack": 989,
+   "cars": 10,
+   "car": 0,
+   "kind": "accident",
+   "seconds": 3.13,
+   "waited": 2.27,
+   "putBack": false,
+   "setDownInACar": 0,
+   "overlappingAfter": 0
+  }
+ ]
+}
