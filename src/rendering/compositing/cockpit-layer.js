@@ -5,7 +5,8 @@
 import { VIEW_CONFIG } from '../../core/config.js';
 import { clamp, mod } from '../../core/math.js';
 import { CAMERA } from './race-view.js';
-import { COCKPIT_REF_FOCAL, STEER_FRAMES, MAX_DRAWN_STEER, DIAL, STEERING, MIRROR } from '../../art/cockpits/cockpit-art.js';
+import { COCKPIT_REF_FOCAL, STEER_FRAMES, MAX_DRAWN_STEER, DIAL, STEERING, MIRROR, GLOVE_CANVAS, SLEEVE } from '../../art/cockpits/cockpit-art.js';
+import { armPose, drawnWheelTurn } from './driver-arms.js';
 import { CAR_DIMENSIONS, TREAD_MARKS, TREAD_PHASES, STREAK_PHASES, FAST_PHASES } from '../../art/vehicles/car-model.js';
 import { BASE_CAR_SPEC } from '../../vehicles/car-spec.js';
 import { QUAD_MODE } from '../drawing/quad-batch.js';
@@ -148,8 +149,10 @@ export class CockpitLayer {
     this.art = art;
     this.near = layout.near.map((id) => art.sprite(id));
     this.far = layout.far.map((id) => art.sprite(id));
-    this.steering = layout.steering.map((id) => art.sprite(id));
     this.steeringFree = layout.steeringFree.map((id) => art.sprite(id));
+    this.glove = layout.glove.map((id) => art.sprite(id));
+    this.sleeve = layout.sleeve.map((id) => art.sprite(id));
+    this.pose = armPose(0);
     this.wheels = layout.wheels.map((row) => row.map((id) => art.sprite(id)));
     this.dial = art.sprite(layout.dial);
     this.needle = art.sprite(layout.needle);
@@ -247,7 +250,9 @@ export class CockpitLayer {
 
     // front wheels: steering frame and rolling variant
     const lock = BASE_CAR_SPEC.steerLock * (0.45 + 0.55 / (1 + Math.abs(car.speed) / 28));
-    const frame = steerFrame(car.steer, lock);
+    // (experimental steering variants: the drawings follow the steering really applied, which can go beyond
+    // the reference full lock while a key is held; the last drawing is then kept for that extra)
+    const frame = car.steering && car.state === CAR_STATE.RACING ? steerFrame(clamp(car.steerShown, -2, 2), lock) : steerFrame(car.steer, lock);   // (up to the validated full lock: the same drawing as the validated steering; beyond, toward the last one)
     // streaks cycle with the distance travelled, not with the images drawn: same motion at any display rate
     const vi = view.index, travelled = car.odometer - this.lastOdometer[vi];
     if (Number.isFinite(travelled) && Math.abs(travelled) < 30) this.streakTurn[vi] = advanceStreak(this.streakTurn[vi], travelled, car.speed);
@@ -285,11 +290,12 @@ export class CockpitLayer {
       this.text.drawBuffer(quads, 'b', buf, dx, dy + 63 * k, 30 * k, 1, 0.82, 0.2, 1, 0.5);
     }
 
-    // steering wheel with the hands, rotated then flattened (the wheel is tilted toward the driver)
+    // steering wheel, rotated then flattened (the wheel is tilted toward the driver), then the arms over it
     // out of control (spin or slide): the driver has let go of the wheel, which turns on its own
     const loose = car.state === CAR_STATE.SPIN;
-    const sp = loose ? this.steeringFree[p] : this.steering[p];
-    const angle = loose ? Math.sin(car.clock * 9) * 0.5 : car.steer * 0.95;
+    const sp = this.steeringFree[p];
+    // (held-steering variants: the wheel goes on turning while the simulation winds on extra lock, never further)
+    const angle = loose ? Math.sin(car.clock * 9) * 0.5 : drawnWheelTurn(car, car.state === CAR_STATE.RACING || car.state === CAR_STATE.RETIRED);
     const s = STEERING.size * k * 0.5;
     const cx = ox + STEERING.x * k + view.shakeX * 0.4, cy = oy + STEERING.y * k + view.shakeY * 0.6;
     const co = Math.cos(angle), si = Math.sin(angle), q = STEERING.squash;
@@ -298,5 +304,38 @@ export class CockpitLayer {
       cx + (-s * co + s * si), cy + (-s * si - s * co) * q, 1, cx + (s * co + s * si), cy + (s * si - s * co) * q, 1,
       cx + (-s * co - yb * si), cy + (-s * si + yb * co) * q, 1, cx + (s * co - yb * si), cy + (s * si + yb * co) * q, 1,
       sp.u0, sp.v0, sp.u1, sp.v1, sp.layer, QUAD_MODE.SPRITE, am[0], am[1], am[2], 1, 0);
+    if (!loose) this.drawArms(quads, p, angle, cx, cy, k, q, am);
+  }
+
+  /**
+   * The driver's arms for a wheel turned by `angle` (driver-arms.js): for each arm the sleeve stretched from the
+   * elbow to the wrist, then the glove on the rim, turned with it. Wheel units are scaled by k and flattened like
+   * the wheel (q); the hand that rises over the top of the wheel is drawn last, its forearm across the rim.
+   */
+  drawArms(quads, p, angle, cx, cy, k, q, am) {
+    const pose = armPose(angle, this.pose);
+    const sl = this.sleeve[p], gl = this.glove[p];
+    const X = (pt) => cx + pt[0] * k, Y = (pt) => cy + pt[1] * k * q;
+    for (const side of pose.order) {
+      const arm = pose[side];
+      // sleeve: x of the drawing along wrist -> elbow, its y across (+y to the left of that direction, as painted)
+      const wx = X(arm.wrist), wy = Y(arm.wrist), ex = X(arm.elbow), ey = Y(arm.elbow);
+      let ux = ex - wx, uy = ey - wy;
+      const len = Math.hypot(ux, uy) || 1;
+      ux /= len; uy /= len;
+      const nx = -uy, ny = ux;
+      const stretch = len / (SLEEVE.length * k);                 // the drawing's own length maps onto the actual one
+      const back = SLEEVE.wristX * k * stretch, front = (SLEEVE.width - SLEEVE.wristX) * k * stretch, half = (SLEEVE.height / 2) * k;
+      const x0 = wx - ux * back, y0 = wy - uy * back, x1 = wx + ux * front, y1 = wy + uy * front;
+      quads.quad(x0 - nx * half, y0 - ny * half, 1, x1 - nx * half, y1 - ny * half, 1, x0 + nx * half, y0 + ny * half, 1, x1 + nx * half, y1 + ny * half, 1,
+        sl.u0, sl.v0, sl.u1, sl.v1, sl.layer, QUAD_MODE.SPRITE, am[0], am[1], am[2], 1, 0);
+      // glove: its square turned by arm.turn around the grip point (mirrored for the right hand), then flattened
+      const g = GLOVE_CANVAS / 2, c = Math.cos(arm.turn), si = Math.sin(arm.turn);
+      const corner = (dx, dy) => { const rx = dx * c - dy * si, ry = dx * si + dy * c; return [cx + (arm.grip[0] + rx) * k, cy + (arm.grip[1] + ry) * k * q]; };
+      const m = arm.mirror ? -1 : 1;                              // (mirror: the drawing's left edge goes to the right)
+      const a0 = corner(-g * m, -g), a1 = corner(g * m, -g), a2 = corner(-g * m, g), a3 = corner(g * m, g);
+      quads.quad(a0[0], a0[1], 1, a1[0], a1[1], 1, a2[0], a2[1], 1, a3[0], a3[1], 1,
+        gl.u0, gl.v0, gl.u1, gl.v1, gl.layer, QUAD_MODE.SPRITE, am[0], am[1], am[2], 1, 0);
+    }
   }
 }

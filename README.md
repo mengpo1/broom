@@ -35,6 +35,13 @@ chromium --enable-features=Vulkan "file://$PWD/index.html#lab=hop"
 | Rapports + / − | Maj droite / Ctrl droite | E / Q | RB / LB |
 | Turbo, remise en piste, caméra, pause | Espace, Retour arrière, C, Échap | F, R, V, P | A, Y, X, Start |
 
+**Virage serré avec dérapage** (réglage par défaut, **Options → Direction : Dérapage**) : tenez la
+direction à fond plus d'une demi-seconde et le volant continue de tourner, un bras passe
+par-dessus l'autre, les pneus crissent, marquent puis fument, l'arrière glisse et la voiture
+resserre son virage en perdant beaucoup de vitesse. Relâchez à temps : en insistant 2 à 4 s, c'est
+le tête-à-queue. Un appui bref ou dosé ne change rien. **Direction : Classique** rend la direction
+d'avant (`docs/specifications/derapage.md`).
+
 Souris possible (déplacement = direction, boutons = accélérer / freiner). Tout est
 réaffectable dans **Options → Commandes** ; langue française ou anglaise ; chaque effet
 graphique peut être coupé individuellement.
@@ -133,6 +140,7 @@ résultats à l'écran et dans `window.virageBenchmark`).
 | Tester les décollages à la main (banc d'essai, option `#lab=…`) | `docs/specifications/collision-test-bench.md` |
 | Lot 5 : ce qui a changé après les essais de la PR #4, commandes d'essai, non-régression, points à arbitrer | `docs/specifications/lot5-validation.md` |
 | Diagnostic chiffré du braquage (commandes, simulation, dessin) | `docs/specifications/steering-diagnosis.md` |
+| Virage serré avec dérapage, bras du pilote, analyse de la vidéo Amiga | `docs/specifications/derapage.md` |
 | Résultats des tests | `docs/specifications/tests.md` |
 | Rapport de performances | `docs/specifications/performance.md` |
 | Compatibilité Linux | `docs/specifications/linux-compatibility.md` |
