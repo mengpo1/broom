@@ -6,6 +6,7 @@ import { t, setLanguage, LANGUAGE_ORDER } from '../localization/i18n.js';
 import { PagePainter, formatTime } from './pages.js';
 import { CIRCUITS, SEASONS, getCircuit } from '../tracks/track-catalog.js';
 import { DIFFICULTY_ORDER } from '../ai/driver-profiles.js';
+import { playerSteering } from '../vehicles/steering-variants.js';
 import { TYRE_ORDER, WING_LEVELS } from '../vehicles/car-spec.js';
 import { DEFAULT_EFFECTS, QUALITY_PRESETS } from '../core/config.js';
 import { ACTIONS, DEVICES, DEFAULT_CONTROLS, cloneControls, keyName } from '../input/bindings.js';
@@ -201,6 +202,7 @@ export class GameFlow {
       items: [
         { label: t('options.language'), desc: () => this.describe('options.language'), value: () => t(`options.language.${s.language}`), adjust: (d) => { s.language = cycle(LANGUAGE_ORDER, s.language, d); setLanguage(s.language); this.rebuildStack(); } },
         { label: t('options.split'), desc: () => this.describe('options.split'), value: () => t(`options.split.${s.split}`), adjust: () => { s.split = s.split === 'horizontal' ? 'vertical' : 'horizontal'; } },
+        { label: t('options.steering'), desc: () => this.describe('options.steering'), value: () => t(`options.steering.${s.steering}`), adjust: () => { s.steering = s.steering === 'classic' ? 'drift' : 'classic'; } },
         { label: t('options.quality'), desc: () => this.describe('options.quality'), value: () => t(`options.quality.${s.quality}`), adjust: (d) => { s.quality = cycle(['low', 'medium', 'high'], s.quality, d); } },
         volume('master'), volume('engine'), volume('effects'), volume('ambience'),
         { label: t('options.effects'), desc: () => this.describe('options.effects'), value: () => '>', accept: () => this.push(this.effectsMenu()) },
@@ -279,7 +281,9 @@ export class GameFlow {
     const app = this.app, config = this.pending;
     this.pending = null;
     this.lastConfig = config;
-    const race = app.startRace(config);
+    // steering of the players' cars: a launch option (#steering=...) wins over the setting of the options menu
+    const steering = app.steeringVariant !== undefined ? app.steeringVariant : playerSteering(this.settings.steering);
+    const race = app.startRace({ ...config, steering });
     if (this.session.bind) this.session.bind(race);
     this.state = 'race'; this.endTimer = 0; this.dirty = true;
     app.hud.visible = true;

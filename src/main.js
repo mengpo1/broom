@@ -25,6 +25,8 @@ import { GameFlow } from './ui/game-flow.js';
 import { t, setLanguage } from './localization/i18n.js';
 import { runBenchmark, describeEnvironment, measureRefreshRate, BENCHMARK_SCENARIOS } from './core/benchmark.js';
 import { CollisionLab, attachLabControls } from './core/collision-lab.js';
+import { SteeringBench, attachSteeringBenchControls } from './core/steering-bench.js';
+import { steeringVariant, STEERING_VARIANTS, STEERING_REFERENCE } from './vehicles/steering-variants.js';
 
 function parseParams() {
   const params = new URLSearchParams(location.hash.replace(/^#/, ''));
@@ -46,6 +48,15 @@ async function boot() {
   // Height of the mirrors, three variants awaiting the player's validation (index.html#mirrors=a, b or c): a development
   // option, not a setting. Without it, or with an unknown name, the mount of the game is used.
   const mirrors = params.mirrors && selectMirrorPreset(params.mirrors) ? String(params.mirrors).toLowerCase() : MIRROR_DEFAULT;
+  // Steering variants (vehicles/steering-variants.js). In the menus' races the players' steering is the setting of the
+  // options menu (DIRECTION: dérapage, the default, or classique). A launch option wins over it, a development tool:
+  // index.html#steering=a (the validated steering), b1, b2 or b3 applies to the cars the players drive, in any race; the
+  // parameters can be given by hand (#steering=b3&phase2Delay=0.5&phase2Allowance=1.8). The steering bench (#steerlab=...)
+  // takes the same names and parameters. An unknown name is ignored. Races started by quickRace (automation scripts,
+  // benches) are given only the launch option: without one they keep the validated steering.
+  const steeringName = params.steering || params.steerlab ? String(params.steering || params.steerlab).toLowerCase() : null;
+  const steering = steeringName ? steeringVariant(steeringName, params) : undefined;     // object, null for `a`, undefined if none or unknown
+  app.steeringVariant = steering === null ? STEERING_REFERENCE : steering || undefined;
   try {
     const text = new TextPainter();
     let cockpitLayout = null;
@@ -55,7 +66,7 @@ async function boot() {
       registerArt: (art) => {
         const players = PLAYER_TEAMS.map((team) => {
           const colors = liveryColors(team).map((c) => rgbToHex(c[0], c[1], c[2]));
-          return { colors, glove: colors[2], suit: '#f1efe6' };
+          return { colors, glove: '#f3f4f0', suit: '#f1efe6' };      // light racing gloves (the strap carries the team colour)
         });
         cockpitLayout = defineCockpitArt(art, players);
         text.define(art);
@@ -109,6 +120,7 @@ async function boot() {
       rules: { ...RULE_PRESETS[options.rules || 'racing'], ...(options.rulesOverride || {}) },
       difficulty: options.difficulty || 'pro', seed: options.seed ?? 1,
       views: humans.map((h) => entries.indexOf(h)), cameras: options.cameras,
+      ...(options.steering !== undefined ? { steering: options.steering } : {}),      // experimental steering variant (name or object); unset: the launch option, if any
     });
   };
   /** Benchmarks (index.html#benchmark=solo|grid|split|all&seconds=60): results on screen and in window.virageBenchmark. */
@@ -137,13 +149,25 @@ async function boot() {
    * an automation script. Nothing in the menus or in a normal race creates it.
    */
   const createLab = () => { if (!app.lab) app.lab = new CollisionLab(app, quickRace); return app.lab; };
+  /** Steering bench, a development tool (core/steering-bench.js): created by the launch option index.html#steerlab=..., or by an automation script. */
+  const createSteeringBench = () => {
+    if (!app.steerLab) { app.steerLab = new SteeringBench(app, quickRace); if (steering && steering.custom) app.steerLab.custom = steering; }
+    return app.steerLab;
+  };
   // `debug` gives the automation scripts what they need to stage a situation (work/scripts/collision-sequences.mjs)
-  window.virage = { app, quickRace, CAMERA, params, flow, storage, input, audio, benchmark, describeEnvironment, measureRefreshRate, createLab, debug: { placeCar, CAR_STATE, COLLISION_TUNING, AUDIO_TUNING, hopSteerKick, mirrors, mirrorPresets: Object.keys(MIRROR_PRESETS) } };
+  // (debug.steering: the launch option; 'menu' without one: the races of the menus follow the options menu)
+  window.virage = { app, quickRace, CAMERA, params, flow, storage, input, audio, benchmark, describeEnvironment, measureRefreshRate, createLab, createSteeringBench,
+    debug: { placeCar, CAR_STATE, COLLISION_TUNING, AUDIO_TUNING, hopSteerKick, mirrors, mirrorPresets: Object.keys(MIRROR_PRESETS), steering: steering ? steering.id : steering === null ? STEERING_REFERENCE : 'menu', steeringVariants: Object.keys(STEERING_VARIANTS) } };
   if (params.auto) quickRace({ circuit: params.circuit, opponents: params.opponents ? +params.opponents : undefined, players: params.players ? +params.players : 1 });
   if (params.lab) {
     const lab = createLab();
     attachLabControls(lab, t);
     lab.start(CollisionLab.resolve(params.lab) || 'hop');
+  }
+  if (params.steerlab) {
+    const bench = createSteeringBench();
+    attachSteeringBenchControls(bench, t);
+    bench.start({ variant: steering ? steering.id : STEERING_REFERENCE });
   }
   if (!params.manual) app.start();
   if (params.benchmark) benchmark(params.benchmark === 'all' ? Object.keys(BENCHMARK_SCENARIOS) : params.benchmark.split(','), +(params.seconds || 60));

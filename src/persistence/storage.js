@@ -11,6 +11,7 @@ export function defaultSave() {
   return {
     settings: {
       language: 'fr', quality: 'high', split: 'horizontal',
+      steering: 'drift',          // 'drift': held steering with a slide (vehicles/steering-variants.js, PLAYER_STEERING); 'classic': the steering validated before it
       audio: { enabled: true, master: 0.8, engine: 0.8, effects: 0.8, ambience: 0.6 },
       effects: { ...DEFAULT_EFFECTS },
       controls: cloneControls(DEFAULT_CONTROLS),

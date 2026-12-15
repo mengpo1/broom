@@ -25,6 +25,7 @@ export const FR = {
   // options
   'options.language': 'LANGUE', 'options.language.fr': 'FRANÇAIS', 'options.language.en': 'ENGLISH',
   'options.split': 'ÉCRAN PARTAGÉ', 'options.split.horizontal': 'HAUT / BAS', 'options.split.vertical': 'GAUCHE / DROITE',
+  'options.steering': 'DIRECTION', 'options.steering.drift': 'DÉRAPAGE', 'options.steering.classic': 'CLASSIQUE',
   'options.quality': 'QUALITÉ', 'options.quality.low': 'BASSE', 'options.quality.medium': 'MOYENNE', 'options.quality.high': 'HAUTE',
   'options.volume.master': 'VOLUME GÉNÉRAL', 'options.volume.engine': 'MOTEURS', 'options.volume.effects': 'EFFETS SONORES', 'options.volume.ambience': 'AMBIANCE',
   'options.effects': 'EFFETS GRAPHIQUES', 'options.controls': 'COMMANDES', 'options.on': 'OUI', 'options.off': 'NON',
@@ -56,6 +57,7 @@ export const FR = {
   'menu.back.desc': 'REVENIR À LA PAGE PRÉCÉDENTE.',
   'options.language.desc': 'LANGUE DES TEXTES DU JEU.',
   'options.split.desc': 'DISPOSITION DES DEUX VUES EN DUEL : L\'UNE AU-DESSUS DE L\'AUTRE OU CÔTE À CÔTE.',
+  'options.steering.desc': 'DÉRAPAGE : TENEZ LA DIRECTION À FOND, LE VOLANT TOURNE ENCORE, LES BRAS SE CROISENT, LA VOITURE GLISSE ET RESSERRE SON VIRAGE EN PERDANT DE LA VITESSE. INSISTEZ TROP ET C\'EST LE TÊTE-À-QUEUE. CLASSIQUE : LA DIRECTION D\'AVANT, SANS GLISSADE.',
   'options.quality.desc': 'DÉTAIL DES DÉCORS ET LISSAGE DE L\'IMAGE. LE LISSAGE S\'APPLIQUE APRÈS RECHARGEMENT DE LA PAGE.',
   'options.volume.master.desc': 'VOLUME D\'ENSEMBLE DU JEU.', 'options.volume.engine.desc': 'VOLUME DES MOTEURS, LE VÔTRE ET CEUX DES CONCURRENTS.',
   'options.volume.effects.desc': 'VOLUME DES PNEUS, DES CHOCS ET DES SIGNAUX.', 'options.volume.ambience.desc': 'VOLUME DE LA FOULE ET DU VENT.',
@@ -85,4 +87,12 @@ export const FR = {
   'lab.case.wheel': '1 · roue contre roue, sans décollage', 'lab.case.hop': '2 · saut récupérable (roue contre roue)', 'lab.case.crash': '3 · accident violent (E3)',
   'lab.case.board': '4 · panneau de bord de piste (E5)', 'lab.case.bump': '5 · tamponnages', 'lab.case.body': '6 · nez contre roue arrière : pas de saut', 'lab.case.under': '7 · saut, une troisième voiture reste sous la voiture en vol',
   'lab.keys': 'Touches 1 à 7 : choisir un cas · Entrée : rejouer · C : changer de caméra',
+  'steerlab.title': 'BANC DE DIRECTION (DÉVELOPPEMENT)', 'steerlab.yours': 'à vous de conduire', 'steerlab.stopped': 'arrêté', 'steerlab.custom': 'réglages modifiés',
+  'steerlab.variant.a': 'A · conduite validée', 'steerlab.variant.b1': 'B1 · EXPÉRIMENTAL, braquage en deux temps sans demander plus d\'adhérence',
+  'steerlab.variant.b2': 'B2 · EXPÉRIMENTAL, surbraquage : les pneus frottent, la voiture ralentit et resserre', 'steerlab.variant.b3': 'B3 · EXPÉRIMENTAL, surbraquage avec glissade de l\'arrière',
+  'steerlab.keys': 'Touches 1 à 4 : A, B1, B2, B3 · 5 : démonstration · 6 : passage de référence · Entrée : repartir · C : caméra',
+  'steerlab.passage': 'passage de la vidéo de référence : appuis supposés d\'après les mains, entrée à {kmh} km/h', 'steerlab.passageDone': 'passage de référence terminé, à vous de conduire',
+  'steerlab.demo': 'démonstration : virage {bend} à {side} (rayon {radius} m), abordé à {kmh} km/h, direction maintenue {seconds} s', 'steerlab.demoDone': 'démonstration terminée (virage {bend})',
+  'steerlab.decimal': ',', 'steerlab.right': 'droite', 'steerlab.left': 'gauche',
+  'steerlab.figures': 'maintien {hold} s · braquage ×{applied} · phase 2 : {phase2} % · glissade {slide}° · frottement des pneus {slip} · {kmh} km/h',
 };
