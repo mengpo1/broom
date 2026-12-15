@@ -15,6 +15,8 @@ import { drawCarFitted } from './vehicles/car-illustrator.js';
 import { expandScenerySpecs } from './environments/scenery-specs.js';
 import { sceneryPainter } from './environments/scenery-painters.js';
 import { paintBackdropLayer } from './environments/backdrops.js';
+import { Artwork, embeddedArtwork, artworkScale, paintImage } from './artwork.js';
+import { THEME_IDS } from './palettes/palettes.js';
 
 export const CAR_ANGLES = 25;                 // views from 0 (rear) to 180 degrees (front) every 7.5 degrees; the other side is mirrored
 /** Silhouette pen width of the cars in the race, in metres at the car: the same weight as the cockpit's own outlines. */
@@ -51,6 +53,24 @@ export class ArtLibrary {
     this.themeKey = null;
     this.themeExtras = null;     // optional hook: (atlas, track, palette) => define circuit-specific drawings (map...)
     this.timings = {};
+    this.artwork = null;         // hand-drawn images replacing drawings (art/artwork.js), null when none were built in
+  }
+
+  /** Decode the hand-drawn images built into the page, if any; call before drawing anything. */
+  async loadArtwork(files = embeddedArtwork()) {
+    if (!files) return;
+    const t0 = performance.now();
+    this.artwork = await Artwork.load(files, THEME_IDS);
+    this.staticAtlas.replace = this.artworkReplacer(null);
+    this.timings.artwork = performance.now() - t0;
+    console.log(`[dessins] ${this.artwork.size} image(s) chargée(s)`);
+  }
+
+  artworkReplacer(theme) {
+    return (id, width, height, maxEdge) => {
+      const image = this.artwork.find(id, theme);
+      return image ? { paint: paintImage(image), scale: artworkScale(image, width, height, maxEdge) } : null;
+    };
   }
 
   /** Register a drawing of the static set (cockpit, HUD, effects...) before buildStatic(). */
@@ -61,6 +81,11 @@ export class ArtLibrary {
     const canvases = this.staticAtlas.build();
     for (let i = 0; i < canvases.length; i++) this.renderer.uploadLayer('atlas', i, canvases[i]);
     this.timings.static = performance.now() - t0;
+    if (this.artwork) {
+      // images whose name is no drawing of the game (scenery is drawn later, per circuit: its names are known from the specs)
+      const unused = this.artwork.unused().filter((name) => !this.specs.has(name) && name !== 'map.track');
+      if (unused.length) console.warn(`[dessins] aucun élément du jeu ne porte ces noms : ${unused.join(', ')}`);
+    }
   }
 
   /**
@@ -79,6 +104,13 @@ export class ArtLibrary {
       mctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT);
       const yaw = (i / (CAR_ANGLES - 1)) * Math.PI;
       const meta = drawCarFitted(ctx, mctx, model, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT, { yaw, pitch: CAR_VIEW_PITCH, distance: 16 }, { margin: 16, inkWorld: CAR_INK_WORLD });
+      if (this.artwork) {
+        // hand-drawn views take the painted car's frame (same size, same anchor): draw them over the exported layers
+        const drawn = this.artwork.car(i);
+        if (drawn.fixed) { ctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); paintImage(drawn.fixed)(ctx, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); }
+        if (drawn.mask) { mctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); paintImage(drawn.mask)(mctx, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT); }
+        else if (drawn.fixed) mctx.clearRect(0, 0, CAR_LAYER_WIDTH, CAR_LAYER_HEIGHT);     // a new car without a mask: its own colours only
+      }
       this.renderer.uploadLayer('cars', i * 2, fixed);
       this.renderer.uploadLayer('cars', i * 2 + 1, mask);
       this.cars.push({ layer: i * 2, ppm: meta.ppm, ax: meta.ax, ay: meta.ay, w: CAR_LAYER_WIDTH, h: CAR_LAYER_HEIGHT });
@@ -110,6 +142,7 @@ export class ArtLibrary {
     for (const s of layout.strips) ids.add(s.id);
     for (const p of layout.props) ids.add(p.id);
     this.themeAtlas = new AtlasBuilder(ATLAS_LAYER_SIZE, STATIC_LAYERS, THEME_LAYERS);
+    if (this.artwork) this.themeAtlas.replace = this.artworkReplacer(track.theme);
     for (const id of ids) {
       const spec = this.specs.get(id);
       if (!spec) throw new Error(`No scenery spec for ${id}`);
@@ -124,7 +157,9 @@ export class ArtLibrary {
     for (let i = 0; i < canvases.length; i++) this.renderer.uploadLayer('atlas', STATIC_LAYERS + i, canvases[i]);
     const backdrop = makeCanvas(BACKDROP_WIDTH, BACKDROP_HEIGHT), bctx = backdrop.getContext('2d');
     for (let layer = 0; layer < BACKDROP_LAYERS; layer++) {
-      paintBackdropLayer(layer, bctx, BACKDROP_WIDTH, BACKDROP_HEIGHT, palette, layout.theme.backdrop, seeded(hashString(`backdrop:${track.id}:${layer}`)), layout.theme);
+      const drawn = this.artwork && this.artwork.backdrop(layer, track.theme);
+      if (drawn) { bctx.clearRect(0, 0, BACKDROP_WIDTH, BACKDROP_HEIGHT); paintImage(drawn)(bctx, BACKDROP_WIDTH, BACKDROP_HEIGHT); }
+      else paintBackdropLayer(layer, bctx, BACKDROP_WIDTH, BACKDROP_HEIGHT, palette, layout.theme.backdrop, seeded(hashString(`backdrop:${track.id}:${layer}`)), layout.theme);
       this.renderer.uploadLayer('backdrop', layer, backdrop);
     }
     this.timings.theme = performance.now() - t0;

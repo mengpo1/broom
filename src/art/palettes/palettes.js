@@ -130,6 +130,9 @@ const OVERRIDES = {
 
 const cache = new Map();
 
+/** Circuit themes that have their own palette (also the folder names of theme-specific artwork, art/artwork.js). */
+export const THEME_IDS = Object.keys(OVERRIDES);
+
 /** Palette (hex strings) for a circuit theme id. */
 export function getPalette(themeId) {
   let p = cache.get(themeId);
