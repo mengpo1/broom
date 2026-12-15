@@ -1,0 +1,590 @@
+{
+ "note": "real game, real time, real key events; nothing is changed",
+ "cases": {
+  "hop": {
+   "beforeTheHandOver": {
+    "stepsWithTheLeftKeyHeld": 24,
+    "keyboardRequests": [
+     -1
+    ],
+    "stepsFedByTheBench": 24,
+    "requestSeenByTheCar": [
+     0,
+     0
+    ]
+   },
+   "handOver": {
+    "afterSeconds": 2.23,
+    "state": 1,
+    "speedKmh": 184
+   },
+   "handsOff": {
+    "steps": 12,
+    "stepsFedByTheBench": 0,
+    "requests": [
+     "0/0"
+    ],
+    "pitAuto": false,
+    "autoDrive": false
+   },
+   "leftKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     -1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     -1
+    ],
+    "steerAtTheEnd": -1,
+    "fullLockAfterSeconds": 0.317,
+    "yawDegPerSecondAtTheEnd": -30.8,
+    "headingTurnedDeg": -11,
+    "speedKmh": [
+     192,
+     212
+    ],
+    "states": [
+     1
+    ]
+   },
+   "rightKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     1
+    ],
+    "steerAtTheEnd": 1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 18.9,
+    "headingTurnedDeg": 6.5,
+    "speedKmh": [
+     219,
+     223
+    ],
+    "states": [
+     1
+    ]
+   },
+   "bothKeys": {
+    "steps": 24,
+    "requestSeenByTheCar": [
+     0
+    ]
+   }
+  },
+  "wheel": {
+   "beforeTheHandOver": {
+    "stepsWithTheLeftKeyHeld": 24,
+    "keyboardRequests": [
+     -1
+    ],
+    "stepsFedByTheBench": 24,
+    "requestSeenByTheCar": [
+     0,
+     0
+    ]
+   },
+   "handOver": {
+    "afterSeconds": 1.04,
+    "state": 1,
+    "speedKmh": 52
+   },
+   "handsOff": {
+    "steps": 12,
+    "stepsFedByTheBench": 0,
+    "requests": [
+     "0/0"
+    ],
+    "pitAuto": false,
+    "autoDrive": false
+   },
+   "leftKey": {
+    "steps": 72,
+    "seconds": 0.6,
+    "keyboardRequests": [
+     -1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     -1
+    ],
+    "steerAtTheEnd": -1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": -47.7,
+    "headingTurnedDeg": -24.2,
+    "speedKmh": [
+     63,
+     94
+    ],
+    "states": [
+     1
+    ]
+   },
+   "rightKey": {
+    "steps": 72,
+    "seconds": 0.6,
+    "keyboardRequests": [
+     1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     1
+    ],
+    "steerAtTheEnd": 1,
+    "fullLockAfterSeconds": 0.258,
+    "yawDegPerSecondAtTheEnd": 24.8,
+    "headingTurnedDeg": 12,
+    "speedKmh": [
+     96,
+     119
+    ],
+    "states": [
+     1
+    ]
+   },
+   "bothKeys": {
+    "steps": 12,
+    "requestSeenByTheCar": [
+     0
+    ]
+   }
+  },
+  "bump": {
+   "beforeTheHandOver": {
+    "stepsWithTheLeftKeyHeld": 24,
+    "keyboardRequests": [
+     -1
+    ],
+    "stepsFedByTheBench": 24,
+    "requestSeenByTheCar": [
+     0,
+     0
+    ]
+   },
+   "handOver": {
+    "afterSeconds": 1.04,
+    "state": 1,
+    "speedKmh": 59
+   },
+   "handsOff": {
+    "steps": 12,
+    "stepsFedByTheBench": 0,
+    "requests": [
+     "0/0"
+    ],
+    "pitAuto": false,
+    "autoDrive": false
+   },
+   "leftKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     -1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     -1
+    ],
+    "steerAtTheEnd": -1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": -47.2,
+    "headingTurnedDeg": -18.1,
+    "speedKmh": [
+     70,
+     94
+    ],
+    "states": [
+     1
+    ]
+   },
+   "rightKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     1
+    ],
+    "steerAtTheEnd": 1,
+    "fullLockAfterSeconds": 0.258,
+    "yawDegPerSecondAtTheEnd": 38.8,
+    "headingTurnedDeg": 11.4,
+    "speedKmh": [
+     97,
+     125
+    ],
+    "states": [
+     1
+    ]
+   },
+   "bothKeys": {
+    "steps": 24,
+    "requestSeenByTheCar": [
+     0
+    ]
+   }
+  },
+  "body": {
+   "beforeTheHandOver": {
+    "stepsWithTheLeftKeyHeld": 24,
+    "keyboardRequests": [
+     -1
+    ],
+    "stepsFedByTheBench": 24,
+    "requestSeenByTheCar": [
+     0,
+     0
+    ]
+   },
+   "handOver": {
+    "afterSeconds": 1.22,
+    "state": 1,
+    "speedKmh": 54
+   },
+   "handsOff": {
+    "steps": 12,
+    "stepsFedByTheBench": 0,
+    "requests": [
+     "0/0"
+    ],
+    "pitAuto": false,
+    "autoDrive": false
+   },
+   "leftKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     -1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     -1
+    ],
+    "steerAtTheEnd": -1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": -49.2,
+    "headingTurnedDeg": -19.1,
+    "speedKmh": [
+     65,
+     91
+    ],
+    "states": [
+     1
+    ]
+   },
+   "rightKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     1
+    ],
+    "steerAtTheEnd": 1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 25.2,
+    "headingTurnedDeg": 11.7,
+    "speedKmh": [
+     98,
+     117
+    ],
+    "states": [
+     1
+    ]
+   },
+   "bothKeys": {
+    "steps": 24,
+    "requestSeenByTheCar": [
+     0
+    ]
+   }
+  },
+  "under": {
+   "beforeTheHandOver": {
+    "stepsWithTheLeftKeyHeld": 24,
+    "keyboardRequests": [
+     -1
+    ],
+    "stepsFedByTheBench": 24,
+    "requestSeenByTheCar": [
+     0,
+     0
+    ]
+   },
+   "handOver": {
+    "afterSeconds": 2.73,
+    "state": 1,
+    "speedKmh": 96
+   },
+   "handsOff": {
+    "steps": 12,
+    "stepsFedByTheBench": 0,
+    "requests": [
+     "0/0"
+    ],
+    "pitAuto": false,
+    "autoDrive": false
+   },
+   "leftKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     -1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     -1
+    ],
+    "steerAtTheEnd": -1,
+    "fullLockAfterSeconds": 0.325,
+    "yawDegPerSecondAtTheEnd": -38.2,
+    "headingTurnedDeg": -14.3,
+    "speedKmh": [
+     100,
+     129
+    ],
+    "states": [
+     1
+    ]
+   },
+   "rightKey": {
+    "steps": 48,
+    "seconds": 0.4,
+    "keyboardRequests": [
+     1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     1
+    ],
+    "steerAtTheEnd": 1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 21.6,
+    "headingTurnedDeg": 5.5,
+    "speedKmh": [
+     136,
+     147
+    ],
+    "states": [
+     1
+    ]
+   },
+   "bothKeys": {
+    "steps": 12,
+    "requestSeenByTheCar": [
+     0
+    ]
+   }
+  },
+  "crash": {
+   "beforeTheHandOver": {
+    "stepsWithTheLeftKeyHeld": 24,
+    "keyboardRequests": [
+     -1
+    ],
+    "stepsFedByTheBench": 24,
+    "requestSeenByTheCar": [
+     0,
+     0
+    ]
+   },
+   "handOver": {
+    "afterSeconds": 6.6,
+    "state": 1,
+    "speedKmh": 0
+   },
+   "handsOff": {
+    "steps": 24,
+    "stepsFedByTheBench": 0,
+    "requests": [
+     "0/0"
+    ],
+    "pitAuto": false,
+    "autoDrive": false
+   },
+   "leftKey": {
+    "steps": 72,
+    "seconds": 0.6,
+    "keyboardRequests": [
+     -1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     -1
+    ],
+    "steerAtTheEnd": -1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": -44.3,
+    "headingTurnedDeg": -21.6,
+    "speedKmh": [
+     78,
+     104
+    ],
+    "states": [
+     1
+    ]
+   },
+   "rightKey": {
+    "steps": 72,
+    "seconds": 0.6,
+    "keyboardRequests": [
+     1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     1
+    ],
+    "steerAtTheEnd": 1,
+    "fullLockAfterSeconds": 0.258,
+    "yawDegPerSecondAtTheEnd": 23.6,
+    "headingTurnedDeg": 8.9,
+    "speedKmh": [
+     111,
+     128
+    ],
+    "states": [
+     1
+    ]
+   },
+   "bothKeys": {
+    "steps": 12,
+    "requestSeenByTheCar": [
+     0
+    ]
+   }
+  },
+  "board": {
+   "beforeTheHandOver": {
+    "stepsWithTheLeftKeyHeld": 26,
+    "keyboardRequests": [
+     -1
+    ],
+    "stepsFedByTheBench": 26,
+    "requestSeenByTheCar": [
+     -0.5,
+     -0.5
+    ]
+   },
+   "handOver": {
+    "afterSeconds": 3.54,
+    "state": 1,
+    "speedKmh": 0
+   },
+   "handsOff": {
+    "steps": 24,
+    "stepsFedByTheBench": 0,
+    "requests": [
+     "0/0"
+    ],
+    "pitAuto": false,
+    "autoDrive": false
+   },
+   "leftKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     -1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     -1
+    ],
+    "steerAtTheEnd": -1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": -59.1,
+    "headingTurnedDeg": -21.4,
+    "speedKmh": [
+     32,
+     43
+    ],
+    "states": [
+     1
+    ]
+   },
+   "rightKey": {
+    "steps": 60,
+    "seconds": 0.5,
+    "keyboardRequests": [
+     1
+    ],
+    "benchRequests": 0,
+    "requestSeenByTheCar": [
+     1
+    ],
+    "steerAtTheEnd": 1,
+    "fullLockAfterSeconds": 0.225,
+    "yawDegPerSecondAtTheEnd": 59.1,
+    "headingTurnedDeg": 23.2,
+    "speedKmh": [
+     48,
+     74
+    ],
+    "states": [
+     1
+    ]
+   },
+   "bothKeys": {
+    "steps": 12,
+    "requestSeenByTheCar": [
+     0
+    ]
+   }
+  }
+ },
+ "normalRace": {
+  "leftKey": {
+   "steps": 48,
+   "seconds": 0.4,
+   "keyboardRequests": [
+    -1
+   ],
+   "benchRequests": 0,
+   "requestSeenByTheCar": [
+    -1
+   ],
+   "steerAtTheEnd": -1,
+   "fullLockAfterSeconds": 0.225,
+   "yawDegPerSecondAtTheEnd": -43.4,
+   "headingTurnedDeg": -11.6,
+   "speedKmh": [
+    90,
+    106
+   ],
+   "states": [
+    1
+   ]
+  },
+  "rightKey": {
+   "steps": 48,
+   "seconds": 0.4,
+   "keyboardRequests": [
+    1
+   ],
+   "benchRequests": 0,
+   "requestSeenByTheCar": [
+    1
+   ],
+   "steerAtTheEnd": 1,
+   "fullLockAfterSeconds": 0.225,
+   "yawDegPerSecondAtTheEnd": 36.3,
+   "headingTurnedDeg": 9.2,
+   "speedKmh": [
+    118,
+    136
+   ],
+   "states": [
+    1
+   ]
+  }
+ }
+}

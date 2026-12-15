@@ -5,11 +5,14 @@ import { Random, hashString } from '../core/random.js';
 import { BASE_CAR_SPEC, DRIVING_PROFILES, deriveCarParams, sanitizeSetup } from '../vehicles/car-spec.js';
 import { CAR_STATE, createCarState, placeCar, stepCar } from '../physics/car-physics.js';
 import { resolveCarContacts, updateDrafts } from '../physics/collisions.js';
+import { collideObstacles } from '../physics/obstacles.js';
+import { getSceneryLayout } from '../tracks/scenery-layout.js';
 import { gridSlot, pitBox, relativeS } from '../tracks/track-builder.js';
 import { DIFFICULTY_LEVELS, makeAiSkill } from '../ai/driver-profiles.js';
 import { createAiController, updateAiController } from '../ai/driver-ai.js';
 import { buildSpeedProfile } from '../ai/speed-profile.js';
 import { resolveRules } from './rules.js';
+import { resolveSteering, steeringVariant } from '../vehicles/steering-variants.js';
 
 export const RACE_PHASE = { COUNTDOWN: 'countdown', RACING: 'racing', FINISHED: 'finished' };
 export const SIM_HZ = 120;
@@ -46,11 +49,15 @@ export class Race {
     this.lights = 0;
     this.goHold = this.rng.range(0.5, 1.3);
     this.leaderFinished = false;
+    this.fieldFlagged = false;
     this.finishCount = 0;
     this.endTimer = 0;
     this.cars = [];
     this.controllers = [];
     this.playerCars = [null, null];
+    // solid roadside objects of this track, and which ones have been knocked down in this race
+    this.obstacles = getSceneryLayout(this.track).obstacles;
+    this.obstacleDown = new Uint8Array(this.obstacles.length);
     this.events = Array.from({ length: MAX_EVENTS }, () => ({ type: '', car: 0, value: 0, other: -1 }));
     this.eventCount = 0;
     this.emit = (type, car, value = 0, other = -1) => {
@@ -67,6 +74,8 @@ export class Race {
       car.isHuman = !!entry.human;
       car.playerIndex = entry.human ? entry.playerIndex ?? 0 : -1;
       car.autoDrive = !!entry.autoDrive;
+      // (experimental steering variants are for the cars a player drives; unset, or for any other car: the validated driving)
+      car.steering = car.isHuman && !car.autoDrive ? resolveSteering(config.steering) : null;
       car.teamIndex = entry.driver.team;
       const skill = makeAiSkill(entry.driver, car.isHuman ? DIFFICULTY_LEVELS.expert : this.difficulty);
       const setup = sanitizeSetup(entry.setup);
@@ -89,6 +98,17 @@ export class Race {
     this.humanCount = this.cars.filter((c) => c.isHuman).length;
     const reference = deriveCarParams(BASE_CAR_SPEC, null, this.profile, null);
     this.speedProfile = buildSpeedProfile(this.track, reference, this.difficulty.brakeUsage);
+  }
+
+  /**
+   * EXPERIMENTAL: change the steering variant of the players' cars (vehicles/steering-variants.js):
+   * a name, or a variant object (a hand-tuned copy). False, and nothing changed, for an unknown name.
+   */
+  setSteeringVariant(variant) {
+    const resolved = variant && typeof variant === 'object' ? variant : steeringVariant(variant);
+    if (resolved === undefined) return false;
+    for (const car of this.cars) if (car.isHuman && !car.autoDrive) { car.steering = resolved; car.steerHold = 0; car.steerExtra = 0; car.steerShown = 0; car.driftYaw = 0; }
+    return true;
   }
 
   /** Feed one player's controls (called by the input layer before each step). */
@@ -124,7 +144,8 @@ export class Race {
     }
     if ((this.tick & 3) === 0) updateDrafts(cars);
     for (let i = 0; i < n; i++) if (!cars[i].removed) stepCar(cars[i], this.track, dt, this.rules, this.emit);
-    resolveCarContacts(cars, this.rules, this.time, this.emit);
+    resolveCarContacts(cars, this.rules, this.time, this.emit, dt, this.track);
+    if (this.obstacles.length) collideObstacles(cars, this.track, this.obstacles, this.obstacleDown, this.emit);
     for (let i = 0; i < n; i++) {
       const car = cars[i];
       if (car.removed) continue;
@@ -215,7 +236,7 @@ export class Race {
         car.engineOut = true;
         this.emit('engine', car.index, 0);
       }
-      if (car.lap >= this.laps || this.leaderFinished) {
+      if (car.lap >= this.laps) {
         car.finished = true;
         car.finishTime = crossed;
         car.finishOrder = this.finishCount++;
@@ -263,8 +284,31 @@ export class Race {
     }
   }
 
+  /**
+   * The race is over as soon as the first car crosses the line on its last lap: every car still
+   * running gets the chequered flag where it stands. It is classified by the distance it has covered
+   * (laps down included) and given the time it would have taken to reach the line at the leader's
+   * speed. Flagged cars are then finished like the others: the AI drives them a slow lap, the player
+   * loses the controls, and the order no longer changes.
+   */
+  flagField() {
+    const leader = this.cars[this.order[0]];
+    if (!leader.finished) return;
+    for (const index of this.order) {
+      const car = this.cars[index];
+      if (car.finished || car.state === CAR_STATE.RETIRED || car.removed) continue;
+      car.finished = true;
+      car.flagged = true;
+      car.finishTime = leader.finishTime + Math.max(0, leader.progress - car.progress) / Math.max(20, leader.speed);
+      car.flagLapsDown = Math.max(0, Math.floor((leader.progress - car.progress) / this.track.length));
+      car.finishOrder = this.finishCount++;
+      this.emit('flag', car.index, car.finishOrder + 1);
+    }
+  }
+
   updateEnd(dt) {
     if (this.phase !== RACE_PHASE.RACING) return;
+    if (this.leaderFinished && !this.fieldFlagged) { this.fieldFlagged = true; this.flagField(); }
     let humansDone = this.humanCount > 0, allDone = true;
     for (const car of this.cars) {
       const done = car.finished || car.state === CAR_STATE.RETIRED;
@@ -287,12 +331,12 @@ export class Race {
       const retired = car.state === CAR_STATE.RETIRED || car.removed;
       let gap = 0, lapsDown = 0;
       if (i > 0) {
-        if (car.finished && leader.finished) { lapsDown = leader.lap - car.lap; gap = car.finishTime - leader.finishTime; }
+        if (car.finished && leader.finished) { lapsDown = car.flagged ? car.flagLapsDown : leader.lap - car.lap; gap = car.finishTime - leader.finishTime; }
         else { lapsDown = Math.floor((leader.progress - car.progress) / this.track.length); gap = (leader.progress - car.progress) / Math.max(20, leader.speed); }
       }
       return {
         position: i + 1, carIndex: index, driver: car.driver, isHuman: car.isHuman, playerIndex: car.playerIndex,
-        laps: car.lap, finished: car.finished, retired, time: car.finished ? car.finishTime : this.time,
+        laps: car.lap, finished: car.finished, flagged: !!car.flagged, retired, time: car.finished ? car.finishTime : this.time,
         gap, lapsDown: Math.max(0, lapsDown), bestLap: car.bestLapTime, pitStops: car.pitStops,
       };
     });
