@@ -948,7 +948,7 @@ function createCarState(index) {
     draft: 0, slip: 0, wheelspin: 0, accelLong: 0, accelLat: 0, odometer: 0,
     spinTimer: 0, spinRate: 0, resetTimer: 0, ghostTimer: 0, stuckTimer: 0, wrongWayTimer: 0,
     lap: 0, lapStartTime: 0, lastLapTime: 0, bestLapTime: 0, lapTimes: [], sector: 0,
-    sectorStart: 0, lastSectorTime: 0, finished: false, finishTime: 0, position: 0, gridPosition: 0,
+    sectorStart: 0, lastSectorTime: 0, finished: false, flagged: false, flagLapsDown: 0, finishTime: 0, position: 0, gridPosition: 0,
     overtakes: 0, contacts: 0, wallHits: 0, offTrackTime: 0, resets: 0, topSpeed: 0,
     lastContactTime: -10, compound: 'medium', nextCompound: 'medium',
     // collisions and accidents (see collision-tuning.js): `clock` is the car's own simulation time,
@@ -5065,6 +5065,7 @@ class Race {
     this.lights = 0;
     this.goHold = this.rng.range(0.5, 1.3);
     this.leaderFinished = false;
+    this.fieldFlagged = false;
     this.finishCount = 0;
     this.endTimer = 0;
     this.cars = [];
@@ -5251,7 +5252,7 @@ class Race {
         car.engineOut = true;
         this.emit('engine', car.index, 0);
       }
-      if (car.lap >= this.laps || this.leaderFinished) {
+      if (car.lap >= this.laps) {
         car.finished = true;
         car.finishTime = crossed;
         car.finishOrder = this.finishCount++;
@@ -5299,8 +5300,31 @@ class Race {
     }
   }
 
+  /**
+   * The race is over as soon as the first car crosses the line on its last lap: every car still
+   * running gets the chequered flag where it stands. It is classified by the distance it has covered
+   * (laps down included) and given the time it would have taken to reach the line at the leader's
+   * speed. Flagged cars are then finished like the others: the AI drives them a slow lap, the player
+   * loses the controls, and the order no longer changes.
+   */
+  flagField() {
+    const leader = this.cars[this.order[0]];
+    if (!leader.finished) return;
+    for (const index of this.order) {
+      const car = this.cars[index];
+      if (car.finished || car.state === CAR_STATE.RETIRED || car.removed) continue;
+      car.finished = true;
+      car.flagged = true;
+      car.finishTime = leader.finishTime + Math.max(0, leader.progress - car.progress) / Math.max(20, leader.speed);
+      car.flagLapsDown = Math.max(0, Math.floor((leader.progress - car.progress) / this.track.length));
+      car.finishOrder = this.finishCount++;
+      this.emit('flag', car.index, car.finishOrder + 1);
+    }
+  }
+
   updateEnd(dt) {
     if (this.phase !== RACE_PHASE.RACING) return;
+    if (this.leaderFinished && !this.fieldFlagged) { this.fieldFlagged = true; this.flagField(); }
     let humansDone = this.humanCount > 0, allDone = true;
     for (const car of this.cars) {
       const done = car.finished || car.state === CAR_STATE.RETIRED;
@@ -5323,12 +5347,12 @@ class Race {
       const retired = car.state === CAR_STATE.RETIRED || car.removed;
       let gap = 0, lapsDown = 0;
       if (i > 0) {
-        if (car.finished && leader.finished) { lapsDown = leader.lap - car.lap; gap = car.finishTime - leader.finishTime; }
+        if (car.finished && leader.finished) { lapsDown = car.flagged ? car.flagLapsDown : leader.lap - car.lap; gap = car.finishTime - leader.finishTime; }
         else { lapsDown = Math.floor((leader.progress - car.progress) / this.track.length); gap = (leader.progress - car.progress) / Math.max(20, leader.speed); }
       }
       return {
         position: i + 1, carIndex: index, driver: car.driver, isHuman: car.isHuman, playerIndex: car.playerIndex,
-        laps: car.lap, finished: car.finished, retired, time: car.finished ? car.finishTime : this.time,
+        laps: car.lap, finished: car.finished, flagged: !!car.flagged, retired, time: car.finished ? car.finishTime : this.time,
         gap, lapsDown: Math.max(0, lapsDown), bestLap: car.bestLapTime, pitStops: car.pitStops,
       };
     });
@@ -14492,7 +14516,7 @@ const FR = {
   // hud
   'hud.position': 'POSITION', 'hud.lap': 'TOUR', 'hud.time': 'TEMPS', 'hud.last': 'DERNIER', 'hud.best': 'MEILLEUR', 'hud.score': 'SCORE',
   'hud.speed': 'KM/H', 'hud.gear': 'RAPPORT', 'hud.tyres': 'PNEUS', 'hud.fuel': 'ESSENCE', 'hud.damage': 'DÉGÂTS', 'hud.boost': 'TURBO',
-  'hud.quota': 'DÉPASSEMENTS', 'hud.go': 'PARTEZ !', 'hud.finalLap': 'DERNIER TOUR !', 'hud.wrongWay': 'DEMI-TOUR !', 'hud.finish': 'ARRIVÉE !',
+  'hud.quota': 'DÉPASSEMENTS', 'hud.go': 'PARTEZ !', 'hud.finalLap': 'DERNIER TOUR !', 'hud.wrongWay': 'DEMI-TOUR !', 'hud.finish': 'ARRIVÉE !', 'hud.raceOver': 'COURSE TERMINÉE !',
   'hud.fastestLap': 'MEILLEUR TOUR !', 'hud.overtake': 'DÉPASSEMENT ! P{n}', 'hud.overtaken': 'DÉPASSÉ... P{n}', 'hud.pit': 'STAND', 'hud.pitIn': 'ARRÊT AU STAND',
   'hud.pitGo': 'REPARTEZ !', 'hud.puncture': 'CREVAISON !', 'hud.engine': 'MOTEUR CASSÉ', 'hud.retired': 'ABANDON', 'hud.overheat': 'SURCHAUFFE !',
   'hud.lowFuel': 'RÉSERVE !', 'hud.paused': 'PAUSE', 'hud.qualifying': 'QUALIFICATIONS', 'hud.lapRecord': 'RECORD DU TOUR !', 'hud.player': 'J{n}',
@@ -14591,7 +14615,7 @@ const EN = {
   'action.shiftUp': 'GEAR UP', 'action.shiftDown': 'GEAR DOWN', 'action.boost': 'BOOST', 'action.reset': 'BACK ON TRACK', 'action.camera': 'CAMERA', 'action.pause': 'PAUSE',
   'hud.position': 'POSITION', 'hud.lap': 'LAP', 'hud.time': 'TIME', 'hud.last': 'LAST', 'hud.best': 'BEST', 'hud.score': 'SCORE',
   'hud.speed': 'KM/H', 'hud.gear': 'GEAR', 'hud.tyres': 'TYRES', 'hud.fuel': 'FUEL', 'hud.damage': 'DAMAGE', 'hud.boost': 'BOOST',
-  'hud.quota': 'OVERTAKES', 'hud.go': 'GO!', 'hud.finalLap': 'FINAL LAP!', 'hud.wrongWay': 'WRONG WAY!', 'hud.finish': 'FINISH!',
+  'hud.quota': 'OVERTAKES', 'hud.go': 'GO!', 'hud.finalLap': 'FINAL LAP!', 'hud.wrongWay': 'WRONG WAY!', 'hud.finish': 'FINISH!', 'hud.raceOver': 'RACE OVER!',
   'hud.fastestLap': 'FASTEST LAP!', 'hud.overtake': 'OVERTAKE! P{n}', 'hud.overtaken': 'OVERTAKEN... P{n}', 'hud.pit': 'PIT', 'hud.pitIn': 'PIT STOP',
   'hud.pitGo': 'GO GO GO!', 'hud.puncture': 'PUNCTURE!', 'hud.engine': 'ENGINE BLOWN', 'hud.retired': 'RETIRED', 'hud.overheat': 'OVERHEAT!',
   'hud.lowFuel': 'LOW FUEL!', 'hud.paused': 'PAUSED', 'hud.qualifying': 'QUALIFYING', 'hud.lapRecord': 'LAP RECORD!', 'hud.player': 'P{n}',
@@ -14783,6 +14807,7 @@ class Hud {
           else if (event.other === 1 && car.lap > 1) m.show(t('hud.fastestLap'), 2.2, 0);
           break;
         case 'finish': m.show(t('hud.finish'), 4, 1); break;
+        case 'flag': m.show(t('hud.raceOver'), 4, 1); break;
         case 'puncture': m.show(t('hud.puncture'), 3, 2); break;
         case 'engine': m.show(t('hud.engine'), 3, 2); break;
         case 'retire': m.show(t('hud.retired'), 4, 2); break;
@@ -17797,6 +17822,9 @@ class GameAudio {
       case 'finish':
         if (this.slotOf(index, app) >= 0) { sfx.finish(time); this.crowd.cheer(CROWD.cheerFinish, time); }
         else if (value === 1) this.crowd.cheer(CROWD.cheerOther, time);
+        break;
+      case 'flag':
+        if (this.slotOf(index, app) >= 0) sfx.finish(time);
         break;
       case 'overtake':
         if (this.locate(index, app) === 1) { this.crowd.cheer(CROWD.cheerOvertake, time); sfx.whoosh(hear.pan, true, 0.5, time); }

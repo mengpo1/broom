@@ -586,6 +586,9 @@ export class GameAudio {
         if (this.slotOf(index, app) >= 0) { sfx.finish(time); this.crowd.cheer(CROWD.cheerFinish, time); }
         else if (value === 1) this.crowd.cheer(CROWD.cheerOther, time);
         break;
+      case 'flag':
+        if (this.slotOf(index, app) >= 0) sfx.finish(time);
+        break;
       case 'overtake':
         if (this.locate(index, app) === 1) { this.crowd.cheer(CROWD.cheerOvertake, time); sfx.whoosh(hear.pan, true, 0.5, time); }
         break;

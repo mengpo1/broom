@@ -35,7 +35,7 @@ export const EN = {
   'action.shiftUp': 'GEAR UP', 'action.shiftDown': 'GEAR DOWN', 'action.boost': 'BOOST', 'action.reset': 'BACK ON TRACK', 'action.camera': 'CAMERA', 'action.pause': 'PAUSE',
   'hud.position': 'POSITION', 'hud.lap': 'LAP', 'hud.time': 'TIME', 'hud.last': 'LAST', 'hud.best': 'BEST', 'hud.score': 'SCORE',
   'hud.speed': 'KM/H', 'hud.gear': 'GEAR', 'hud.tyres': 'TYRES', 'hud.fuel': 'FUEL', 'hud.damage': 'DAMAGE', 'hud.boost': 'BOOST',
-  'hud.quota': 'OVERTAKES', 'hud.go': 'GO!', 'hud.finalLap': 'FINAL LAP!', 'hud.wrongWay': 'WRONG WAY!', 'hud.finish': 'FINISH!',
+  'hud.quota': 'OVERTAKES', 'hud.go': 'GO!', 'hud.finalLap': 'FINAL LAP!', 'hud.wrongWay': 'WRONG WAY!', 'hud.finish': 'FINISH!', 'hud.raceOver': 'RACE OVER!',
   'hud.fastestLap': 'FASTEST LAP!', 'hud.overtake': 'OVERTAKE! P{n}', 'hud.overtaken': 'OVERTAKEN... P{n}', 'hud.pit': 'PIT', 'hud.pitIn': 'PIT STOP',
   'hud.pitGo': 'GO GO GO!', 'hud.puncture': 'PUNCTURE!', 'hud.engine': 'ENGINE BLOWN', 'hud.retired': 'RETIRED', 'hud.overheat': 'OVERHEAT!',
   'hud.lowFuel': 'LOW FUEL!', 'hud.paused': 'PAUSED', 'hud.qualifying': 'QUALIFYING', 'hud.lapRecord': 'LAP RECORD!', 'hud.player': 'P{n}',

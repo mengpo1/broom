@@ -101,6 +101,7 @@ export class Hud {
           else if (event.other === 1 && car.lap > 1) m.show(t('hud.fastestLap'), 2.2, 0);
           break;
         case 'finish': m.show(t('hud.finish'), 4, 1); break;
+        case 'flag': m.show(t('hud.raceOver'), 4, 1); break;
         case 'puncture': m.show(t('hud.puncture'), 3, 2); break;
         case 'engine': m.show(t('hud.engine'), 3, 2); break;
         case 'retire': m.show(t('hud.retired'), 4, 2); break;

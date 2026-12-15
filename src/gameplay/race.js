@@ -49,6 +49,7 @@ export class Race {
     this.lights = 0;
     this.goHold = this.rng.range(0.5, 1.3);
     this.leaderFinished = false;
+    this.fieldFlagged = false;
     this.finishCount = 0;
     this.endTimer = 0;
     this.cars = [];
@@ -235,7 +236,7 @@ export class Race {
         car.engineOut = true;
         this.emit('engine', car.index, 0);
       }
-      if (car.lap >= this.laps || this.leaderFinished) {
+      if (car.lap >= this.laps) {
         car.finished = true;
         car.finishTime = crossed;
         car.finishOrder = this.finishCount++;
@@ -283,8 +284,31 @@ export class Race {
     }
   }
 
+  /**
+   * The race is over as soon as the first car crosses the line on its last lap: every car still
+   * running gets the chequered flag where it stands. It is classified by the distance it has covered
+   * (laps down included) and given the time it would have taken to reach the line at the leader's
+   * speed. Flagged cars are then finished like the others: the AI drives them a slow lap, the player
+   * loses the controls, and the order no longer changes.
+   */
+  flagField() {
+    const leader = this.cars[this.order[0]];
+    if (!leader.finished) return;
+    for (const index of this.order) {
+      const car = this.cars[index];
+      if (car.finished || car.state === CAR_STATE.RETIRED || car.removed) continue;
+      car.finished = true;
+      car.flagged = true;
+      car.finishTime = leader.finishTime + Math.max(0, leader.progress - car.progress) / Math.max(20, leader.speed);
+      car.flagLapsDown = Math.max(0, Math.floor((leader.progress - car.progress) / this.track.length));
+      car.finishOrder = this.finishCount++;
+      this.emit('flag', car.index, car.finishOrder + 1);
+    }
+  }
+
   updateEnd(dt) {
     if (this.phase !== RACE_PHASE.RACING) return;
+    if (this.leaderFinished && !this.fieldFlagged) { this.fieldFlagged = true; this.flagField(); }
     let humansDone = this.humanCount > 0, allDone = true;
     for (const car of this.cars) {
       const done = car.finished || car.state === CAR_STATE.RETIRED;
@@ -307,12 +331,12 @@ export class Race {
       const retired = car.state === CAR_STATE.RETIRED || car.removed;
       let gap = 0, lapsDown = 0;
       if (i > 0) {
-        if (car.finished && leader.finished) { lapsDown = leader.lap - car.lap; gap = car.finishTime - leader.finishTime; }
+        if (car.finished && leader.finished) { lapsDown = car.flagged ? car.flagLapsDown : leader.lap - car.lap; gap = car.finishTime - leader.finishTime; }
         else { lapsDown = Math.floor((leader.progress - car.progress) / this.track.length); gap = (leader.progress - car.progress) / Math.max(20, leader.speed); }
       }
       return {
         position: i + 1, carIndex: index, driver: car.driver, isHuman: car.isHuman, playerIndex: car.playerIndex,
-        laps: car.lap, finished: car.finished, retired, time: car.finished ? car.finishTime : this.time,
+        laps: car.lap, finished: car.finished, flagged: !!car.flagged, retired, time: car.finished ? car.finishTime : this.time,
         gap, lapsDown: Math.max(0, lapsDown), bestLap: car.bestLapTime, pitStops: car.pitStops,
       };
     });

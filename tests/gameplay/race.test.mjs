@@ -61,7 +61,7 @@ test('a complete race runs automatically: laps, timing, classification and finis
   assert.ok(counts.lap >= 2 * 2 && counts.finish >= 1 && counts.green === 1 && counts.raceEnd === 1);
   // positions are a permutation 1..n and follow the progress of the cars
   assert.deepEqual(table.map((r) => r.position), table.map((_, i) => i + 1));
-  const finishers = table.filter((r) => r.finished);
+  const finishers = table.filter((r) => r.finished && !r.flagged);
   for (let i = 1; i < finishers.length; i++) assert.ok(finishers[i].time >= finishers[i - 1].time - 1e-9, 'finishers are ordered by time');
   // timing: lap times add up to the finishing time, best lap is the minimum
   for (const row of finishers) {
@@ -72,6 +72,43 @@ test('a complete race runs automatically: laps, timing, classification and finis
     assert.ok(car.bestLapTime > 40 && car.bestLapTime < 90, `plausible lap time ${car.bestLapTime}`);
   }
   assert.equal(pointsForPosition(1), 10); assert.equal(pointsForPosition(6), 1); assert.equal(pointsForPosition(7), 0);
+});
+
+test('the race ends when the first car crosses the line on its last lap: the others are flagged where they stand', () => {
+  const race = makeRace({ laps: 2, human: true, count: 12 });
+  let firstFinish = -1, before = null, laterLaps = 0;
+  let steps = 0;
+  while (race.phase !== RACE_PHASE.FINISHED && steps < 1500 / SIM_DT) {
+    const progress = race.cars.map((c) => c.progress);
+    race.step(SIM_DT); steps++;
+    for (let i = 0; i < race.eventCount; i++) {
+      const e = race.events[i];
+      if (e.type === 'finish' && firstFinish < 0) { firstFinish = steps; before = progress; }
+      if (e.type === 'lap' && firstFinish >= 0 && steps > firstFinish) laterLaps++;
+    }
+    race.eventCount = 0;
+  }
+  assert.equal(race.phase, RACE_PHASE.FINISHED);
+  assert.ok(firstFinish > 0, 'someone crossed the line');
+  assert.equal(laterLaps, 0, 'no lap is counted once the winner is home');
+  const table = race.classification();
+  const winner = race.cars[table[0].carIndex];
+  assert.ok(winner.finished && !winner.flagged && winner.lap === 2);
+  const running = table.filter((r) => !r.retired);
+  assert.ok(running.every((r) => r.finished), 'every running car is classified');
+  assert.ok(table.filter((r) => r.flagged).length >= running.length - 2, 'nearly everyone was still on the track');
+  // flagged cars are ranked by the distance covered when the winner crossed the line
+  const flagged = table.filter((r) => r.flagged);
+  for (let i = 1; i < flagged.length; i++) {
+    assert.ok(flagged[i].position > flagged[i - 1].position);
+    assert.ok(before[flagged[i].carIndex] <= before[flagged[i - 1].carIndex] + 30, 'order follows the distance covered');
+    assert.ok(flagged[i].time >= flagged[i - 1].time);
+  }
+  for (const row of flagged) {
+    const car = race.cars[row.carIndex];
+    assert.ok(car.lap < 2, 'a flagged car did not complete the distance');
+    if (row.gap < 20) assert.equal(row.lapsDown, 0, 'a car just behind the winner is not shown a lap down');
+  }
 });
 
 test('progress: live positions always match the distance covered', () => {
