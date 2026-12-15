@@ -124,3 +124,27 @@ test('a computer car in the pit lane follows it whatever the rules: in arcade to
   for (let t = 0; t < 8; t += SIM_DT) { race.step(SIM_DT); race.eventCount = 0; if (car.inPit && relativeS(track, car.s) > pit.wallStartS) inLane = true; }
   assert.equal(inLane, false, 'arcade: a car nudged into the pit entry goes back to the track');
 });
+
+test('a computer car back from the grass lets a much faster car go by before it cuts back onto the road', () => {
+  // (the grass and the gravel now slow a car hard: it came back at about 115 km/h, cutting across at 20 to 25 degrees,
+  // in front of cars arriving at 250 km/h that could neither brake nor avoid it, and they were thrown in the air)
+  const track = buildTrack(getCircuit('hazelbrook')), hw = track.halfWidth;
+  const race = new Race({ track, laps: 3, entries: DRIVERS.slice(0, 2).map((driver) => ({ driver })), rules: RULE_PRESETS.arcade, difficulty: 'pro', seed: 5 });
+  while (race.phase === RACE_PHASE.COUNTDOWN) { race.step(SIM_DT); race.eventCount = 0; }
+  const [fast, slow] = race.cars;
+  const side = -track.pit.side;
+  putBackOnTrack(slow, track, 420, side * (hw + 1.6), null); slow.speed = 31; slow.gear = 3; slow.ghostTimer = 0;
+  putBackOnTrack(fast, track, 330, sampleLine(track, 330), null); fast.speed = 70; fast.gear = 5; fast.ghostTimer = 0;
+  let closest = 1e9, passed = null, back = null;
+  for (let t = 0; t < 8; t += SIM_DT) {
+    race.step(SIM_DT); race.eventCount = 0;
+    if (passed === null && fast.s > slow.s + 6) passed = t;                // (s, not progress: the cars were moved)
+    if (passed === null) closest = Math.min(closest, Math.abs(slow.d));
+    else if (back === null && Math.abs(slow.d) < hw) back = t;
+  }
+  assert.ok(passed !== null, 'the fast car went by');
+  assert.ok(closest > hw, `the slow car stayed off the road until then (closest ${closest.toFixed(2)} m from the centre, edge ${hw} m)`);
+  assert.ok(back !== null && back - passed < 4, `then it came back onto the road (${back === null ? 'never' : (back - passed).toFixed(1) + ' s later'})`);
+});
+
+function sampleLine(track, s) { return track.line[Math.floor(s / track.ds) % track.n]; }

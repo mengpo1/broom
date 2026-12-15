@@ -147,8 +147,29 @@ Banc E5 (panneau) : la voiture traverse l'herbe avant le panneau ; pour garder l
 240 km/h de la référence, le banc la lance à 268 km/h au lieu de 245 (choc à 237 km/h, contre
 220 sans ce changement). Le test E5 la pose à 12 m du panneau au lieu de 25.
 
+#### Retour sur la piste (ordinateur)
+
+L'herbe plus freinante a fait monter les envols en peloton (32 → 46 causés par une voiture) : la
+voiture qui revient de l'herbe à 100-150 km/h coupe la piste à 20-25°, et le peloton qui arrive à
+200-270 km/h ne peut ni freiner ni l'éviter. Le 15 décembre 2026, Jean-François a choisi de
+**garder le seuil validé de 58 km/h d'écart** et de rendre l'ordinateur prudent : une voiture de
+l'ordinateur hors piste qui voit arriver sur la piste une voiture au moins 29 km/h (8 m/s) plus
+rapide, à moins de 2,5 s, longe le bord (centre 1,2 m dehors) jusqu'à ce qu'elle soit passée, 3 s
+au plus, et pas tant qu'elle s'éloigne encore de la piste (`src/ai/driver-ai.js`,
+`rejoinThreat`). Le joueur n'est pas concerné : c'est à lui de regarder ses rétroviseurs.
+
+Mesures (même protocole qu'au-dessus) : pelotons denses, envols 46 → **24** (37 avant l'herbe
+plus freinante ; sauts 13 → 3, accidents 33 → 20), remises en piste 38 → 47, voitures à
+l'arrivée 918 → 895, aucune voiture posée dans une autre, aucune remise en piste en dernier
+recours. Ordinateur seul : temps des vainqueurs identiques, toutes les voitures à l'arrivée ;
+plus de temps hors piste (compétition Expert : sorties de plus de 5 s 23 → 77, plus longue
+7,8 → 12,3 s ; arcade Amateur : 17 → 76, plus longue 8,3 → 8,0 s), remises en piste 3 → 2 et
+7 → 15. Stress des vols identique. Une attente de 4 s au lieu de 3 donnait 19 envols mais
+119 sorties de plus de 5 s.
+
 À juger au volant (rien n'a été essayé en jeu) : la force du freinage dans l'herbe et le
-gravier, la sensation « deux roues dehors », et si l'arcade doit rester plus indulgente.
+gravier, la sensation « deux roues dehors », si l'arcade doit rester plus indulgente, et si
+les voitures qui attendent au bord de la piste paraissent naturelles.
 
 ### Évaluation de la fidélité aux sensations de référence
 
@@ -168,7 +189,9 @@ gravier, la sensation « deux roues dehors », et si l'arcade doit rester plus i
 qualité moteur (`vehicles/liveries.js`). L'ordinateur produit les mêmes commandes qu'un
 joueur : poursuite de la trajectoire idéale, profil de vitesse avec freinage anticipé,
 dépassement et défense par déport latéral limité en vitesse, arrêt aux stands, erreurs
-aléatoires (freinage tardif, écart, lever de pied). Pas d'« élastique » : le rythme ne dépend
+aléatoires (freinage tardif, écart, lever de pied). Revenant de l'herbe ou du gravier, une voiture
+de l'ordinateur laisse d'abord passer une voiture nettement plus rapide (§ 4, « Retour sur la
+piste »). Pas d'« élastique » : le rythme ne dépend
 que du niveau et de l'état de la voiture. Nombre d'adversaires configurable (0 à 16).
 
 ## 6. Commandes

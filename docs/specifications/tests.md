@@ -8,6 +8,14 @@ l'image, pas la vitesse.
 
 ## 0 bis. Dernière exécution complète — sécurisation de la PR #8
 
+**Ordinateur prudent au retour sur la piste, 15 décembre 2026** (`index.html`, 1 125 506 octets ;
+`gameplay.md` § 4, « Retour sur la piste ») : choix de Jean-François, le seuil de 58 km/h ne
+change pas. Sur ce build : `npm test` **139 / 139** (1 nouveau dans `ai.test.mjs`, qui échoue sur
+`694051a`) ; pelotons denses : envols 46 → 24, aucune voiture posée dans une autre ; stress des
+vols identique ; courses rejouées identiques ; navigateur 13 / 13, FLOW OK, banc LAB OK.
+**Rien n'a été essayé au volant.**
+
+
 **Herbe et gravier freinent fortement, 15 décembre 2026** (`index.html`, 1 123 619 octets ;
 `gameplay.md` § 4, « Sorties de piste »). Changement de physique : le sol est lu sous chaque roue
 et l'herbe et le gravier freinent beaucoup plus. Sur ce build :
