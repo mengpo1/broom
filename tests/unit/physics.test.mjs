@@ -88,6 +88,34 @@ test('leaving the track: grass slows the car and cuts grip', () => {
   assert.ok(onGrass.offTrackTime > 3);
 });
 
+test('grass slows a car hard and gravel harder, even flat out; a stopped car can drive out of both', () => {
+  // the ground is forced under the four wheels, and the car kept on the spot (on a straight, nothing else changes)
+  const flat = (surface, speed, seconds, throttle) => {
+    const car = makeCar('racing', null, 700, 0);
+    car.speed = speed; car.gear = speed > 60 ? 5 : 1;
+    const x = car.x, z = car.z, h = car.heading;
+    run(car, seconds, (c) => { c.inThrottle = throttle; c.surface = surface; c.wheelSurfaces.fill(surface); c.x = x; c.z = z; c.heading = h; c.yawRate = 0; c.vLat = 0; c.stuckTimer = 0; });
+    return car.speed * 3.6;
+  };
+  const kmh = 240 / 3.6;
+  const asphalt = flat(SURFACE.ASPHALT, kmh, 1, 1), grass = flat(SURFACE.GRASS, kmh, 1, 1), gravel = flat(SURFACE.GRAVEL, kmh, 1, 1);
+  assert.ok(asphalt > 240, `asphalt: still accelerating (${asphalt.toFixed(0)} km/h)`);
+  assert.ok(grass < 215, `grass: 240 km/h flat out loses at least 25 km/h in a second (${grass.toFixed(0)} km/h)`);
+  assert.ok(gravel < grass - 30, `gravel is much worse (${gravel.toFixed(0)} km/h)`);
+  const grassTop = flat(SURFACE.GRASS, 0.5, 30, 1), gravelTop = flat(SURFACE.GRAVEL, 0.5, 30, 1);
+  assert.ok(grassTop > 80 && grassTop < 150, `grass: top speed ${grassTop.toFixed(0)} km/h`);
+  assert.ok(gravelTop > 20 && gravelTop < 70, `gravel: the car drives out, slowly (${gravelTop.toFixed(0)} km/h at most)`);
+});
+
+test('the ground is read under each wheel: two wheels in the grass slow the car about half as much', () => {
+  const side = -track.pit.side;
+  const lane = (d) => { const car = makeCar('racing', null, 700, d); car.speed = 240 / 3.6; car.gear = 5; run(car, 0.6, (c) => { c.inThrottle = 1; c.inSteer = 0; }); return car; };
+  const on = lane(side * (track.halfWidth - 2)), half = lane(side * track.halfWidth), off = lane(side * (track.halfWidth + 2.2));
+  assert.equal(half.surface === SURFACE.ASPHALT || half.surface === SURFACE.GRASS || half.surface === SURFACE.KERB, true);
+  assert.equal(half.wheelSurfaces.filter((w) => w === SURFACE.GRASS).length, 2, `two wheels in the grass: ${half.wheelSurfaces}`);
+  assert.ok(half.speed < on.speed - 1 && half.speed > off.speed + 1, `between the two: ${on.speed.toFixed(1)} / ${half.speed.toFixed(1)} / ${off.speed.toFixed(1)}`);
+});
+
 test('barrier contact: the car is kept inside, loses speed and reports the hit', () => {
   const car = makeCar();
   const events = [];

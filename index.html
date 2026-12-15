@@ -109,7 +109,7 @@ const DRIVING_PROFILES = {
   arcade: {
     id: 'arcade', steerAssist: 1, gripScale: 1.08, powerScale: 1, brakeScale: 1.1,
     wallSpeedLoss: 0.022, crashImpact: 14, carCrashImpact: 19, contactRestitution: 0.35,
-    offroadGrip: 0.62, offroadDrag: 0.75, boost: false,
+    offroadGrip: 0.62, offroadDrag: 0.9, boost: false,
   },
   racing: {
     id: 'racing', steerAssist: 0.78, gripScale: 1, powerScale: 1, brakeScale: 1,
@@ -119,9 +119,24 @@ const DRIVING_PROFILES = {
   turbo: {
     id: 'turbo', steerAssist: 0.9, gripScale: 1.04, powerScale: 1.22, brakeScale: 1.05,
     wallSpeedLoss: 0.026, crashImpact: 12.5, carCrashImpact: 17, contactRestitution: 0.3,
-    offroadGrip: 0.55, offroadDrag: 0.9, boost: true,
+    offroadGrip: 0.55, offroadDrag: 1, boost: true,
     boostPower: 1.45, boostHeatRate: 0.2, boostCoolRate: 0.085, overheatLockout: 3.5,
   },
+};
+
+/**
+ * What leaving the asphalt costs, per wheel (car-physics.js weighs the four wheels: two wheels in the grass
+ * cost half). `grip` multiplies the profile's offroadGrip; the drag is a deceleration in m/s^2,
+ * base + linear * v + square * v^2, at most `cap`, multiplied by the profile's offroadDrag.
+ * With the racing profile at full throttle (car alone, wing 2): about 115 km/h at most on grass,
+ * about 40 km/h in gravel; arriving at 240 km/h flat out a car loses about 35 km/h in the first second
+ * of grass and about 75 km/h in the first second of gravel. A stopped car can still drive out of both
+ * (before, it could not leave gravel under its own power in the racing profile).
+ * Measured by work/scripts/surface-measure.mjs; see docs/specifications/gameplay.md, "Sorties de piste".
+ */
+const SURFACE_EFFECTS = {
+  grass: { grip: 1, base: 2, linear: 0.05, square: 0.0035, cap: 17 },
+  gravel: { grip: 0.85, base: 3, linear: 0.15, square: 0.007, cap: 26 },
 };
 
 /** Tyre compounds: grip multiplier and wear speed relative to the medium compound. */
@@ -196,7 +211,7 @@ function powerFraction(spec, rpmFraction) {
   return 0; // above the limiter
 }
 
-__modules["src/vehicles/car-spec.js"] = { GRAVITY, BASE_CAR_SPEC, DRIVING_PROFILES, TYRE_COMPOUNDS, TYRE_ORDER, WING_LEVELS, DEFAULT_SETUP, sanitizeSetup, deriveCarParams, gripLimit, cornerSpeed, powerFraction };
+__modules["src/vehicles/car-spec.js"] = { GRAVITY, BASE_CAR_SPEC, DRIVING_PROFILES, SURFACE_EFFECTS, TYRE_COMPOUNDS, TYRE_ORDER, WING_LEVELS, DEFAULT_SETUP, sanitizeSetup, deriveCarParams, gripLimit, cornerSpeed, powerFraction };
 })();
 // ---- src/tracks/racing-line.js
 (function () {
@@ -669,6 +684,98 @@ function pitBox(track, teamIndex, out) {
 
 __modules["src/tracks/track-builder.js"] = { SURFACE, VERGE, buildTrack, relativeS, trackPose, locateOnTrack, sampleArray, inPitRange, surfaceAt, gridSlot, pitBox };
 })();
+// ---- src/physics/wheel-contacts.js
+(function () {
+// Wheels of a car in the collision model, and the one contact between two cars that is decided on
+// the wheels themselves: the front wheel of a car running into the back of a rear wheel of another.
+//
+// The body of a car is the box of the collision model (car-spec.js: collisionHalfLength, collisionHalfWidth).
+// The tyres stand out of it sideways by about a hand's width, as on the drawing of the car: a contact
+// between two tyres can therefore happen while the two boxes do not touch. That contact, and no other,
+// can lift the car behind into a recoverable hop (collisions.js).
+//
+// The figures below are those of the collision model. They are the same as on the drawing of the car
+// (art/vehicles/car-model.js, CAR_DIMENSIONS): a test compares the two, the simulation never reads the drawing.
+
+/** Car frame: x forward from the centre of the car, y to its right. Metres. */
+const WHEEL_LAYOUT = {
+  frontAxleX: 1.55, rearAxleX: -1.35,                 // axles (the wheelbase of car-spec.js: 2.9 m)
+  frontTrack: 0.9, rearTrack: 0.82,                   // centre of a tyre to the centre line of the car
+  frontTyre: { radius: 0.325, width: 0.29 },          // seen from above a tyre is a rectangle: 2 x radius long, `width` wide
+  rearTyre: { radius: 0.33, width: 0.42 },
+};
+
+/** Corners of the wheel rectangles of a car, for tests and diagrams: [{ name, cx, cz, halfLength, halfWidth }] in the world. */
+function wheelRectangles(car, layout = WHEEL_LAYOUT) {
+  const f = Math.cos(car.heading), g = Math.sin(car.heading), out = [];
+  for (const [name, ax, track, tyre] of [['front', layout.frontAxleX, layout.frontTrack, layout.frontTyre], ['rear', layout.rearAxleX, layout.rearTrack, layout.rearTyre]]) {
+    for (const side of [1, -1]) {
+      out.push({ name: `${name}.${side > 0 ? 'right' : 'left'}`, cx: car.x + f * ax - g * side * track, cz: car.z + g * ax + f * side * track, halfLength: tyre.radius, halfWidth: tyre.width / 2, heading: car.heading });
+    }
+  }
+  return out;
+}
+
+/**
+ * Has a front wheel of `a` just run into the BACK of a rear wheel of `b`?
+ *
+ * Yes when, seen from above, the two tyres overlap now, one step earlier the front wheel was still
+ * entirely behind the rear face of that rear wheel, and at the instant its leading edge crossed the
+ * plane of that face it was in line with the rear tyre: it came from behind and went in through the
+ * back. Two tyres that come together sideways do not count, whatever the difference of speed between
+ * the cars: their first contact is on their flanks. That includes a tyre arriving at an angle from
+ * behind and from the side, which passes the plane of the back face beside the other tyre and only
+ * then meets its flank.
+ *
+ * Positions one step earlier are the `prev` fields of the cars (written at the start of each step).
+ * The front wheels are taken along the car: at the speeds where this matters the steering angle is
+ * a few degrees at most and moves the corners of a tyre by about two centimetres.
+ *
+ * @param out  optional object receiving { side, wheel, overlap, depth }: side of `a` whose wheel hit
+ *             (+1 right, -1 left), side of the wheel of `b` that was hit, width of tyre in contact (m),
+ *             and how far the front wheel has gone in (m)
+ * @returns +1 / -1 (side of `a` whose front wheel hit) or 0
+ */
+function wheelStrike(a, b, minOverlap = 0, out = null, layout = WHEEL_LAYOUT) {
+  const fa = Math.cos(a.heading), ga = Math.sin(a.heading), fb = Math.cos(b.heading), gb = Math.sin(b.heading);
+  const pfa = Math.cos(a.prevHeading), pga = Math.sin(a.prevHeading), pfb = Math.cos(b.prevHeading), pgb = Math.sin(b.prevHeading);
+  const fl = layout.frontTyre.radius, fw = layout.frontTyre.width / 2, rl = layout.rearTyre.radius, rw = layout.rearTyre.width / 2;
+  // half extents of the front wheel of `a` along and across `b`, now and one step earlier
+  const cosd = fa * fb + ga * gb, sind = ga * fb - fa * gb;
+  const ex = fl * Math.abs(cosd) + fw * Math.abs(sind), ey = fl * Math.abs(sind) + fw * Math.abs(cosd);
+  const pcosd = pfa * pfb + pga * pgb, psind = pga * pfb - pfa * pgb;
+  const pex = fl * Math.abs(pcosd) + fw * Math.abs(psind);
+  // half extents of the rear wheel of `b` along and across `a` (the two other axes of the overlap test)
+  const bx = rl * Math.abs(cosd) + rw * Math.abs(sind), by = rl * Math.abs(sind) + rw * Math.abs(cosd);
+  for (let sa = 1; sa >= -1; sa -= 2) {
+    // centre of the front wheel of `a` on its side `sa`
+    const ax = a.x + fa * layout.frontAxleX - ga * sa * layout.frontTrack, az = a.z + ga * layout.frontAxleX + fa * sa * layout.frontTrack;
+    const pax = a.prevX + pfa * layout.frontAxleX - pga * sa * layout.frontTrack, paz = a.prevZ + pga * layout.frontAxleX + pfa * sa * layout.frontTrack;
+    for (let sb = 1; sb >= -1; sb -= 2) {
+      const bxc = b.x + fb * layout.rearAxleX - gb * sb * layout.rearTrack, bzc = b.z + gb * layout.rearAxleX + fb * sb * layout.rearTrack;
+      const dx = ax - bxc, dz = az - bzc;
+      // now: the two rectangles overlap (separating axes: along and across each car)
+      const along = dx * fb + dz * gb, across = -dx * gb + dz * fb;
+      const depth = rl + ex - Math.abs(along), overlap = rw + ey - Math.abs(across);
+      if (depth <= 0 || overlap <= minOverlap) continue;
+      if (bx + fl - Math.abs(dx * fa + dz * ga) <= 0 || by + fw - Math.abs(-dx * ga + dz * fa) <= 0) continue;
+      // one step earlier: the front wheel entirely behind the rear face of the rear wheel
+      const pbx = b.prevX + pfb * layout.rearAxleX - pgb * sb * layout.rearTrack, pbz = b.prevZ + pgb * layout.rearAxleX + pfb * sb * layout.rearTrack;
+      const palong = (pax - pbx) * pfb + (paz - pbz) * pgb;
+      if (along >= 0 || palong + pex > -rl + 1e-9) continue;
+      // between the two: where it was, sideways, when its leading edge crossed the plane of that rear face
+      const lead0 = palong + pex, lead1 = along + ex, share = lead1 > lead0 ? (-rl - lead0) / (lead1 - lead0) : 0;
+      const pacross = -(pax - pbx) * pgb + (paz - pbz) * pfb, crossing = pacross + (across - pacross) * share;
+      if (rw + ey - Math.abs(crossing) <= minOverlap) continue;
+      if (out) { out.side = sa; out.wheel = sb; out.overlap = overlap; out.depth = depth; }
+      return sa;
+    }
+  }
+  return 0;
+}
+
+__modules["src/physics/wheel-contacts.js"] = { WHEEL_LAYOUT, wheelRectangles, wheelStrike };
+})();
 // ---- src/physics/collision-tuning.js
 (function () {
 // Parameters of the arcade collision model: contacts between cars, roadside obstacles, flights
@@ -808,8 +915,9 @@ __modules["src/physics/collision-tuning.js"] = { COLLISION_TUNING };
 // in track coordinates (s along the centre line, d to the right of it).
 
 const { clamp, damp, moveToward, angleDiff, wrapAngle, lerp } = __modules["src/core/math.js"];
-const { GRAVITY, gripLimit, powerFraction } = __modules["src/vehicles/car-spec.js"];
-const { SURFACE, locateOnTrack, relativeS, sampleArray } = __modules["src/tracks/track-builder.js"];
+const { GRAVITY, gripLimit, powerFraction, SURFACE_EFFECTS } = __modules["src/vehicles/car-spec.js"];
+const { SURFACE, locateOnTrack, relativeS, sampleArray, surfaceAt } = __modules["src/tracks/track-builder.js"];
+const { WHEEL_LAYOUT } = __modules["src/physics/wheel-contacts.js"];
 const { COLLISION_TUNING } = __modules["src/physics/collision-tuning.js"];
 
 // AIRBORNE: thrown in the air by a contact; WRECKED: stopped on the spot after a hard landing.
@@ -833,7 +941,7 @@ function createCarState(index) {
     steer: 0, throttle: 0, brake: 0,
     inSteer: 0, inThrottle: 0, inBrake: 0, inShift: 0, inBoost: false, inReset: false,
     gear: 1, rpm: 0, shiftTimer: 0, reverse: false, reverseTimer: 0, limiter: false,
-    segIndex: -1, s: 0, d: 0, surface: SURFACE.ASPHALT, progress: 0, headingError: 0,
+    segIndex: -1, s: 0, d: 0, surface: SURFACE.ASPHALT, wheelSurfaces: [0, 0, 0, 0], progress: 0, headingError: 0,
     inPit: false, pitAuto: false, autoDrive: false, wantsPit: false, pitBoxS: 0, servicedThisVisit: false, removed: false, timingStarted: false, serviceTimer: 0, serviceTotal: 0, pitStops: 0,
     tyreWear: 0, fuel: 100, damage: 0, puncture: false, engineOut: false,
     boostHeat: 0, boostLock: 0, boosting: false,
@@ -874,6 +982,7 @@ function placeCar(car, track, s, d) {
   car.steerHold = 0; car.steerExtra = 0; car.steerShown = 0; car.driftYaw = 0;
   car.prevX = car.x; car.prevY = car.y; car.prevZ = car.z; car.prevHeading = car.heading; car.prevPitch = car.pitch;
   car.headingError = 0;
+  readWheelSurfaces(car, track, i);                    // (a car moved elsewhere does not keep the ground it left)
 }
 
 function startSpin(car, impact, direction, emit) {
@@ -1118,19 +1227,26 @@ function heldSteeringDrift(car, params, v, aMax, slip, sGrip, dt, emit) {
 function surfaceGrip(surface, profile) {
   switch (surface) {
     case SURFACE.KERB: return 0.94;
-    case SURFACE.GRASS: return profile.offroadGrip;
-    case SURFACE.GRAVEL: return profile.offroadGrip * 0.85;
+    case SURFACE.GRASS: return profile.offroadGrip * SURFACE_EFFECTS.grass.grip;
+    case SURFACE.GRAVEL: return profile.offroadGrip * SURFACE_EFFECTS.gravel.grip;
     default: return 1;
   }
 }
 
 function surfaceDrag(surface, profile, v) {
-  switch (surface) {
-    case SURFACE.GRASS: return (3 + 0.035 * v) * profile.offroadDrag;
-    case SURFACE.GRAVEL: return (7.5 + 0.07 * v) * profile.offroadDrag;
-    default: return 0;
-  }
+  const e = surface === SURFACE.GRASS ? SURFACE_EFFECTS.grass : surface === SURFACE.GRAVEL ? SURFACE_EFFECTS.gravel : null;
+  if (!e) return 0;
+  return Math.min(e.cap, e.base + e.linear * v + e.square * v * v) * profile.offroadDrag;
 }
+
+/** Grip and drag of the ground, as the mean over the four wheels (one wheel in the grass: a quarter of the grass). */
+function groundEffects(car, profile, v, out) {
+  let grip = 0, drag = 0;
+  for (let k = 0; k < 4; k++) { grip += surfaceGrip(car.wheelSurfaces[k], profile); drag += surfaceDrag(car.wheelSurfaces[k], profile, v); }
+  out.grip = grip / 4; out.drag = drag / 4;
+  return out;
+}
+const ground = { grip: 1, drag: 0 };
 
 /**
  * Advance one car by dt.
@@ -1271,7 +1387,8 @@ function stepDrive(car, track, dt, rules, emit) {
   let tyreFactor = 1 - 0.2 * car.tyreWear * car.tyreWear;
   if (car.puncture) tyreFactor *= 0.62;
   if (rules.damage) tyreFactor *= 1 - 0.12 * Math.min(1, car.damage);
-  const sGrip = surfaceGrip(car.surface, profile);
+  groundEffects(car, profile, absV, ground);
+  const sGrip = ground.grip;
   const aMax = gripLimit(p, absV, sGrip, tyreFactor);
 
   // ---- steering
@@ -1358,7 +1475,7 @@ function stepDrive(car, track, dt, rules, emit) {
     accel -= spec.engineBraking * Math.min(1, rpmFraction) * (1 - throttleIn);
   }
   const dragCoefficient = p.drag * (1 - 0.32 * car.draft) * (car.puncture ? 2.4 : 1) * (1 + (rules.damage ? 0.5 * car.damage : 0));
-  const resist = dragCoefficient * v * v + spec.rollingResistance + surfaceDrag(car.surface, profile, absV) + spec.slipScrub * Math.min(slip, 1.5);
+  const resist = dragCoefficient * v * v + spec.rollingResistance + ground.drag + spec.slipScrub * Math.min(slip, 1.5);
   accel -= Math.sign(v) * resist;
   accel -= GRAVITY * Math.sin(car.pitch);
 
@@ -1431,9 +1548,19 @@ function updateTrackFrame(car, track, dt) {
     else if (verge === 1 && ad > track.halfWidth + 3) car.surface = SURFACE.GRAVEL;
     else car.surface = SURFACE.GRASS;
   }
+  readWheelSurfaces(car, track, i);
   car.y = sampleArray(track, track.y, car.s);
   const grade = track.grade[i] * Math.cos(car.headingError);
   car.pitch = damp(car.pitch, Math.atan(grade), 20, dt);
+}
+
+/** The ground under each wheel (front right, front left, rear right, rear left), for grip and drag. */
+function readWheelSurfaces(car, track, i) {
+  const ce = Math.cos(car.headingError), se = Math.sin(car.headingError), W = WHEEL_LAYOUT;
+  car.wheelSurfaces[0] = surfaceAt(track, i, car.d + W.frontAxleX * se + W.frontTrack * ce);
+  car.wheelSurfaces[1] = surfaceAt(track, i, car.d + W.frontAxleX * se - W.frontTrack * ce);
+  car.wheelSurfaces[2] = surfaceAt(track, i, car.d + W.rearAxleX * se + W.rearTrack * ce);
+  car.wheelSurfaces[3] = surfaceAt(track, i, car.d + W.rearAxleX * se - W.rearTrack * ce);
 }
 
 function wallBounce(car, track, side, penetration, rules, emit) {
@@ -3271,98 +3398,6 @@ function fbm2(x, y, octaves = 4) {
 
 __modules["src/core/random.js"] = { Random, hashString, hash2, valueNoise2, fbm2 };
 })();
-// ---- src/physics/wheel-contacts.js
-(function () {
-// Wheels of a car in the collision model, and the one contact between two cars that is decided on
-// the wheels themselves: the front wheel of a car running into the back of a rear wheel of another.
-//
-// The body of a car is the box of the collision model (car-spec.js: collisionHalfLength, collisionHalfWidth).
-// The tyres stand out of it sideways by about a hand's width, as on the drawing of the car: a contact
-// between two tyres can therefore happen while the two boxes do not touch. That contact, and no other,
-// can lift the car behind into a recoverable hop (collisions.js).
-//
-// The figures below are those of the collision model. They are the same as on the drawing of the car
-// (art/vehicles/car-model.js, CAR_DIMENSIONS): a test compares the two, the simulation never reads the drawing.
-
-/** Car frame: x forward from the centre of the car, y to its right. Metres. */
-const WHEEL_LAYOUT = {
-  frontAxleX: 1.55, rearAxleX: -1.35,                 // axles (the wheelbase of car-spec.js: 2.9 m)
-  frontTrack: 0.9, rearTrack: 0.82,                   // centre of a tyre to the centre line of the car
-  frontTyre: { radius: 0.325, width: 0.29 },          // seen from above a tyre is a rectangle: 2 x radius long, `width` wide
-  rearTyre: { radius: 0.33, width: 0.42 },
-};
-
-/** Corners of the wheel rectangles of a car, for tests and diagrams: [{ name, cx, cz, halfLength, halfWidth }] in the world. */
-function wheelRectangles(car, layout = WHEEL_LAYOUT) {
-  const f = Math.cos(car.heading), g = Math.sin(car.heading), out = [];
-  for (const [name, ax, track, tyre] of [['front', layout.frontAxleX, layout.frontTrack, layout.frontTyre], ['rear', layout.rearAxleX, layout.rearTrack, layout.rearTyre]]) {
-    for (const side of [1, -1]) {
-      out.push({ name: `${name}.${side > 0 ? 'right' : 'left'}`, cx: car.x + f * ax - g * side * track, cz: car.z + g * ax + f * side * track, halfLength: tyre.radius, halfWidth: tyre.width / 2, heading: car.heading });
-    }
-  }
-  return out;
-}
-
-/**
- * Has a front wheel of `a` just run into the BACK of a rear wheel of `b`?
- *
- * Yes when, seen from above, the two tyres overlap now, one step earlier the front wheel was still
- * entirely behind the rear face of that rear wheel, and at the instant its leading edge crossed the
- * plane of that face it was in line with the rear tyre: it came from behind and went in through the
- * back. Two tyres that come together sideways do not count, whatever the difference of speed between
- * the cars: their first contact is on their flanks. That includes a tyre arriving at an angle from
- * behind and from the side, which passes the plane of the back face beside the other tyre and only
- * then meets its flank.
- *
- * Positions one step earlier are the `prev` fields of the cars (written at the start of each step).
- * The front wheels are taken along the car: at the speeds where this matters the steering angle is
- * a few degrees at most and moves the corners of a tyre by about two centimetres.
- *
- * @param out  optional object receiving { side, wheel, overlap, depth }: side of `a` whose wheel hit
- *             (+1 right, -1 left), side of the wheel of `b` that was hit, width of tyre in contact (m),
- *             and how far the front wheel has gone in (m)
- * @returns +1 / -1 (side of `a` whose front wheel hit) or 0
- */
-function wheelStrike(a, b, minOverlap = 0, out = null, layout = WHEEL_LAYOUT) {
-  const fa = Math.cos(a.heading), ga = Math.sin(a.heading), fb = Math.cos(b.heading), gb = Math.sin(b.heading);
-  const pfa = Math.cos(a.prevHeading), pga = Math.sin(a.prevHeading), pfb = Math.cos(b.prevHeading), pgb = Math.sin(b.prevHeading);
-  const fl = layout.frontTyre.radius, fw = layout.frontTyre.width / 2, rl = layout.rearTyre.radius, rw = layout.rearTyre.width / 2;
-  // half extents of the front wheel of `a` along and across `b`, now and one step earlier
-  const cosd = fa * fb + ga * gb, sind = ga * fb - fa * gb;
-  const ex = fl * Math.abs(cosd) + fw * Math.abs(sind), ey = fl * Math.abs(sind) + fw * Math.abs(cosd);
-  const pcosd = pfa * pfb + pga * pgb, psind = pga * pfb - pfa * pgb;
-  const pex = fl * Math.abs(pcosd) + fw * Math.abs(psind);
-  // half extents of the rear wheel of `b` along and across `a` (the two other axes of the overlap test)
-  const bx = rl * Math.abs(cosd) + rw * Math.abs(sind), by = rl * Math.abs(sind) + rw * Math.abs(cosd);
-  for (let sa = 1; sa >= -1; sa -= 2) {
-    // centre of the front wheel of `a` on its side `sa`
-    const ax = a.x + fa * layout.frontAxleX - ga * sa * layout.frontTrack, az = a.z + ga * layout.frontAxleX + fa * sa * layout.frontTrack;
-    const pax = a.prevX + pfa * layout.frontAxleX - pga * sa * layout.frontTrack, paz = a.prevZ + pga * layout.frontAxleX + pfa * sa * layout.frontTrack;
-    for (let sb = 1; sb >= -1; sb -= 2) {
-      const bxc = b.x + fb * layout.rearAxleX - gb * sb * layout.rearTrack, bzc = b.z + gb * layout.rearAxleX + fb * sb * layout.rearTrack;
-      const dx = ax - bxc, dz = az - bzc;
-      // now: the two rectangles overlap (separating axes: along and across each car)
-      const along = dx * fb + dz * gb, across = -dx * gb + dz * fb;
-      const depth = rl + ex - Math.abs(along), overlap = rw + ey - Math.abs(across);
-      if (depth <= 0 || overlap <= minOverlap) continue;
-      if (bx + fl - Math.abs(dx * fa + dz * ga) <= 0 || by + fw - Math.abs(-dx * ga + dz * fa) <= 0) continue;
-      // one step earlier: the front wheel entirely behind the rear face of the rear wheel
-      const pbx = b.prevX + pfb * layout.rearAxleX - pgb * sb * layout.rearTrack, pbz = b.prevZ + pgb * layout.rearAxleX + pfb * sb * layout.rearTrack;
-      const palong = (pax - pbx) * pfb + (paz - pbz) * pgb;
-      if (along >= 0 || palong + pex > -rl + 1e-9) continue;
-      // between the two: where it was, sideways, when its leading edge crossed the plane of that rear face
-      const lead0 = palong + pex, lead1 = along + ex, share = lead1 > lead0 ? (-rl - lead0) / (lead1 - lead0) : 0;
-      const pacross = -(pax - pbx) * pgb + (paz - pbz) * pfb, crossing = pacross + (across - pacross) * share;
-      if (rw + ey - Math.abs(crossing) <= minOverlap) continue;
-      if (out) { out.side = sa; out.wheel = sb; out.overlap = overlap; out.depth = depth; }
-      return sa;
-    }
-  }
-  return 0;
-}
-
-__modules["src/physics/wheel-contacts.js"] = { WHEEL_LAYOUT, wheelRectangles, wheelStrike };
-})();
 // ---- src/physics/collisions.js
 (function () {
 // Car-to-car contacts: oriented boxes, separating axis test, equal-mass impulse response.
@@ -4546,6 +4581,10 @@ const pose = { x: 0, y: 0, z: 0, heading: 0, grade: 0 };
 const EDGE_MARGIN = 1.15;
 const SIDE_GAP = 2.1;          // lateral centre distance kept from a car alongside
 const PASS_GAP = 2.5;          // lateral centre distance targeted while overtaking
+// rejoining the road (see rejoinThreat): a car at least 14 m/s (50 km/h) faster, less than 2.5 s behind and not on the
+// far side of the road (more than 2 m beyond the centre line), is let by (below about 58 km/h a contact is a bump, not a launch);
+// meanwhile the car keeps its centre 2 to 3.5 m outside the edge (beyond a kerb, 1.5 m wide), for 3 s at most
+const REJOIN_CLOSING = 14, REJOIN_FAR_SIDE = 2, REJOIN_TIME = 2.5, REJOIN_LOOK_BACK = 120, REJOIN_EDGE = 2, REJOIN_WAIT_MAX = 3;
 const MISTAKE = { NONE: 0, LATE_BRAKE: 1, WIDE: 2, LIFT: 3 };
 
 function createAiController(skill, seed) {
@@ -4556,8 +4595,23 @@ function createAiController(skill, seed) {
     mistakeKind: MISTAKE.NONE, mistakeLeft: 0, mistakeSign: 1,
     mistakeTimer: 10 + rng.range(0, 40),
     startDelay: skill.reaction * rng.range(0.7, 1.3),
-    pitDecisionLap: -1, holdBrake: false,
+    pitDecisionLap: -1, holdBrake: false, rejoinWait: 0,
   };
+}
+
+/** Is a car coming along the road, much faster, close enough that cutting back in front of it would put us in its way? */
+function rejoinThreat(car, race) {
+  const track = race.track, half = track.length / 2;
+  for (const o of race.cars) {
+    if (o === car || o.removed || o.inPit || o.state !== CAR_STATE.RACING || Math.abs(o.d) > track.halfWidth + 1) continue;
+    if (Math.sign(car.d) * o.d < -REJOIN_FAR_SIDE) continue;     // (a car on the far side of the road is not in the way)
+    let ds = o.s - car.s;
+    if (ds > half) ds -= track.length; else if (ds < -half) ds += track.length;
+    if (ds > 3 || ds < -REJOIN_LOOK_BACK) continue;
+    const closing = o.speed - car.speed * Math.cos(car.headingError);
+    if (closing > REJOIN_CLOSING && -ds < closing * REJOIN_TIME) return true;
+  }
+  return false;
 }
 
 function nextMistakeDelay(ai) {
@@ -4665,7 +4719,21 @@ function updateAiController(ai, car, race, dt) {
   if (Math.abs(ai.offset) > 1 && Math.abs(track.lineKappa[car.segIndex]) > 0.004) {
     vTarget *= 1 - Math.min(0.06, Math.abs(ai.offset) * 0.012);
   }
-  if (car.surface === SURFACE.GRASS || car.surface === SURFACE.GRAVEL) vTarget = Math.min(vTarget, 32);
+  if (car.surface === SURFACE.GRASS || car.surface === SURFACE.GRAVEL) {
+    vTarget = Math.min(vTarget, 32);
+    // Back from the grass or the gravel: a car coming much faster along the road is let by first. The car runs
+    // along the edge, still off the road, instead of cutting across in front of it, for a few seconds at most.
+    // (not while it is still heading away from the road: it first turns back as usual; and not for the player's car
+    // when the computer drives it, in a demonstration or a test: a player does as they please)
+    if (!car.inPit && !car.isHuman && ai.rejoinWait < REJOIN_WAIT_MAX && Math.sign(car.d) * car.headingError < 0.15 && rejoinThreat(car, race)) {
+      const side = Math.sign(car.d), keep = hw + REJOIN_EDGE;
+      if (side * dTarget < keep) {
+        dTarget = side * Math.max(keep, Math.min(side * car.d, keep + 1.5));
+        // (the time counts only while the car is actually held near the edge, not while it is still far out)
+        if (side * car.d < keep + 1.5) ai.rejoinWait += dt;
+      }
+    }
+  } else if (car.surface !== SURFACE.KERB) ai.rejoinWait = 0;    // (a kerb on the way back does not start a new wait)
 
   // ---- pit lane routing
   const pit = track.pit;
@@ -19144,7 +19212,7 @@ const LAB_SCENARIOS = {
   // happen at about the same instant as in the accident below, for comparison.
   hop: { key: 'Digit2', circuit: 'kestrel-fields', me: { speed: 215, back: 28.4, side: -1.95 }, other: { speed: 150 }, steerTo: -1.95, steerFrom: 0, hold: 215, afterHold: 0.8, afterMove: 1.2, afterSide: -2.6, release: 'landing' },
   crash: { key: 'Digit3', circuit: 'kestrel-fields', me: { speed: 262, back: 34, side: -0.93 }, other: { speed: 188 }, steerTo: -0.93, steerFrom: 0, hold: 262, release: 'landing' },
-  board: { key: 'Digit4', circuit: 'hazelbrook', board: true, me: { speed: 245, back: 70 }, release: 'landing' },
+  board: { key: 'Digit4', circuit: 'hazelbrook', board: true, me: { speed: 268, back: 70 }, release: 'landing' },
   // a first contact at about 40 km/h of closing speed, then the follower comes back gently on the car ahead (5 km/h faster)
   bump: { key: 'Digit5', circuit: 'kestrel-fields', me: { speed: 146, back: 12, side: 0 }, other: { speed: 105 }, steerTo: 0, steerFrom: 0, hold: 146, afterBump: 5, release: 'bump' },
   // the nose on a rear wheel with more closing speed than the hop needs, under the speed of the accident: bodies touch,

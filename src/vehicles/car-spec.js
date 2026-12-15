@@ -46,7 +46,7 @@ export const DRIVING_PROFILES = {
   arcade: {
     id: 'arcade', steerAssist: 1, gripScale: 1.08, powerScale: 1, brakeScale: 1.1,
     wallSpeedLoss: 0.022, crashImpact: 14, carCrashImpact: 19, contactRestitution: 0.35,
-    offroadGrip: 0.62, offroadDrag: 0.75, boost: false,
+    offroadGrip: 0.62, offroadDrag: 0.9, boost: false,
   },
   racing: {
     id: 'racing', steerAssist: 0.78, gripScale: 1, powerScale: 1, brakeScale: 1,
@@ -56,9 +56,24 @@ export const DRIVING_PROFILES = {
   turbo: {
     id: 'turbo', steerAssist: 0.9, gripScale: 1.04, powerScale: 1.22, brakeScale: 1.05,
     wallSpeedLoss: 0.026, crashImpact: 12.5, carCrashImpact: 17, contactRestitution: 0.3,
-    offroadGrip: 0.55, offroadDrag: 0.9, boost: true,
+    offroadGrip: 0.55, offroadDrag: 1, boost: true,
     boostPower: 1.45, boostHeatRate: 0.2, boostCoolRate: 0.085, overheatLockout: 3.5,
   },
+};
+
+/**
+ * What leaving the asphalt costs, per wheel (car-physics.js weighs the four wheels: two wheels in the grass
+ * cost half). `grip` multiplies the profile's offroadGrip; the drag is a deceleration in m/s^2,
+ * base + linear * v + square * v^2, at most `cap`, multiplied by the profile's offroadDrag.
+ * With the racing profile at full throttle (car alone, wing 2): about 115 km/h at most on grass,
+ * about 40 km/h in gravel; arriving at 240 km/h flat out a car loses about 35 km/h in the first second
+ * of grass and about 75 km/h in the first second of gravel. A stopped car can still drive out of both
+ * (before, it could not leave gravel under its own power in the racing profile).
+ * Measured by work/scripts/surface-measure.mjs; see docs/specifications/gameplay.md, "Sorties de piste".
+ */
+export const SURFACE_EFFECTS = {
+  grass: { grip: 1, base: 2, linear: 0.05, square: 0.0035, cap: 17 },
+  gravel: { grip: 0.85, base: 3, linear: 0.15, square: 0.007, cap: 26 },
 };
 
 /** Tyre compounds: grip multiplier and wear speed relative to the medium compound. */

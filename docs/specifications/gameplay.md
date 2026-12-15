@@ -37,7 +37,10 @@ Aucune source consultée ne donne de valeur chiffrée du comportement routier de
 - **Stands** **[genre]** : entrée par la voie des stands (limiteur 80 km/h), arrêt sur son
   emplacement : pneus neufs, plein, réparation. Durée 3 s + jusqu'à 2,4 s d'essence + jusqu'à 5 s
   de réparation **[estimé]**. Pour le joueur, la voie des stands est en pilotage automatique.
-- Sortie de piste : herbe et gravier ralentissent et réduisent l'adhérence ; un mur renvoie
+- Sortie de piste : herbe et gravier **freinent fortement** la voiture, même pied au plancher, et
+  réduisent l'adhérence ; le gravier est bien pire que l'herbe ; le sol est lu sous chaque roue
+  (deux roues dans l'herbe : environ la moitié de l'effet). Chiffres au § 4, « Sorties de
+  piste » **[choix]** ; un mur renvoie
   la voiture et lui fait perdre de la vitesse ; un choc violent provoque un tête-à-queue puis une
   remise en piste automatique ; touche de remise en piste manuelle **[choix]**.
 - **Collisions et accidents** (détail et comparaison chiffrée : `collisions.md`) : la voiture
@@ -93,6 +96,93 @@ Les accélérations sont volontairement plus vives que la réalité (nervosité 
 freinage et l'adhérence sont dans les ordres de grandeur réels, ce qui rend le freinage
 « exigeant » : à 300 km/h il faut 109,6 m pour s'arrêter.
 
+### Sorties de piste (herbe, gravier)
+
+Demande du 15 décembre 2026 : rouler dans l'herbe, et pire dans le gravier, doit fortement
+ralentir. Avant, l'herbe ne coûtait presque rien à grande vitesse (une voiture y gardait 265 à
+295 km/h de pointe et continuait d'accélérer à 240 km/h), et le gravier, peu efficace à grande
+vitesse, bloquait au contraire une voiture arrêtée (en compétition elle ne pouvait plus en
+sortir seule et attendait la remise en piste automatique).
+
+Réglages dans `src/vehicles/car-spec.js` (`SURFACE_EFFECTS`) : une décélération
+`base + linéaire × v + carré × v²`, plafonnée, multipliée par `offroadDrag` du profil (arcade
+porté de 0,75 à 0,9, turbo de 0,9 à 1 ; compétition 1). Herbe : 2 + 0,05 v + 0,0035 v²,
+plafond 17 m/s² ; gravier : 3 + 0,15 v + 0,007 v², plafond 26 m/s². L'adhérence hors piste
+ne change pas (`offroadGrip`, × 0,85 dans le gravier). Le sol est lu sous chacune des quatre
+roues (`car.wheelSurfaces`, positions de `wheel-contacts.js`) et l'effet est la moyenne des
+quatre ; `car.surface` (sol sous le centre) sert toujours à l'ordinateur, aux effets, au son et
+aux vibrations, qui existaient déjà (poussière, terre, grondement, tremblement du cockpit).
+
+Mesures, voiture seule, sol imposé sous les quatre roues
+(`node work/scripts/surface-measure.mjs [checkout]`), avant → après :
+
+| Profil, sol | Vitesse de pointe | 240 km/h plein gaz, après 1 s / 2 s | 240 km/h pied levé, après 1 s | 200 → 0 km/h |
+|---|---|---|---|---|
+| Compétition, asphalte | 326 (inchangé) | 265 / 278 | 215 | 61 m |
+| Compétition, herbe | 265 → **114** | 248 / 254 → **207 / 179** | 198 → **164** | 83 → 69 m |
+| Compétition, gravier | 0 (bloquée) → **42** | 219 / 199 → **166 / 114** | 176 → **133** | 68 → 55 m |
+| Arcade, herbe | 276 → **170** | 252 / 261 → **216 / 198** | 202 → **169** | 72 → 60 m |
+| Arcade, gravier | 202 → **72** | 236 / 233 → **185 / 139** | 186 → **139** | 65 → 51 m |
+| Turbo, herbe | 295 → **131** | 258 / 270 → **214 / 188** | 200 → **164** | 78 → 64 m |
+| Turbo, gravier | 0 (bloquée) → **52** | 229 / 217 → **170 / 121** | 180 → **133** | 66 → 52 m |
+
+(La vitesse de pointe est atteinte pied au plancher depuis l'arrêt, sur 40 s ; le freinage
+est plus court qu'avant hors piste parce que le sol freine en plus des freins.)
+
+Effet sur l'ordinateur (simulation, toutes les pistes, `node work/scripts/offroad-ai.mjs [checkout] 2 racing expert 11` et `… 2 arcade amateur 3,7` : 18 pistes
+× compétition Expert graine 11, et 18 pistes × arcade Amateur graines 3 et 7) : temps des
+vainqueurs identiques (l'ordinateur ne met pas de roue dehors sur sa trajectoire) ; temps passé
+dans le gravier 377 → 243 s et 363 → 300 s ; plus longue sortie 11,2 → 7,8 s et 12,4 → 8,3 s ;
+remises en piste 22 → 3 et 39 → 7 (les voitures ne restent plus coincées dans le gravier).
+Pelotons denses (`dense-pack-races.mjs`, 54 courses de 20 voitures) : remises en piste
+76 → 38, voitures à l'arrivée 868 → 918, envols sur un panneau 5 → 0 (la voiture ralentie dans
+l'herbe ne l'atteint plus), envols causés par une voiture 32 → 46 (dont sauts 6 → 13) ;
+aucune voiture posée dans une autre, aucune remise en piste en dernier recours. Les courses
+divergent dès la première sortie : ces écarts sont ceux de deux tirages, pas une tendance
+démontrée. Stress des vols (`flight-wait-stress.mjs 3000`) : identique au chiffre près sur les
+compteurs de sécurité (1 remise en piste, 0 voiture posée dans une autre, attente la plus
+longue 3,62 s). Courses rejouées : deux exécutions de la même course donnent la même empreinte.
+
+Banc E5 (panneau) : la voiture traverse l'herbe avant le panneau ; pour garder le choc vers
+240 km/h de la référence, le banc la lance à 268 km/h au lieu de 245 (choc à 237 km/h, contre
+220 sans ce changement). Le test E5 la pose à 12 m du panneau au lieu de 25.
+
+#### Retour sur la piste (ordinateur)
+
+L'herbe plus freinante a fait monter les envols en peloton (32 → 46 causés par une voiture) : la
+voiture qui revient de l'herbe à 100-150 km/h coupe la piste à 20-25°, et le peloton qui arrive à
+200-270 km/h ne peut ni freiner ni l'éviter. Le 15 décembre 2026, Jean-François a choisi de
+**garder le seuil validé de 58 km/h d'écart** et de rendre l'ordinateur prudent
+(`src/ai/driver-ai.js`, `rejoinThreat`) : une voiture de l'ordinateur hors piste qui voit arriver
+une voiture au moins 50 km/h (14 m/s) plus rapide, à moins de 2,5 s, et pas sur l'autre moitié de
+la piste, longe le bord (centre 2 à 3,5 m dehors, au-delà du vibreur) jusqu'à ce qu'elle soit
+passée. L'attente ne compte que lorsque la voiture est retenue près du bord, 3 s au plus par
+sortie (un vibreur traversé ne la remet pas à zéro), et ne commence pas tant que la voiture
+s'éloigne encore de la piste. La voiture du joueur n'attend jamais, même conduite par
+l'ordinateur (démonstration, tests).
+
+Mesures : pelotons denses (`dense-pack-races.mjs`), envols 46 → **15** (37 avant l'herbe plus
+freinante ; sauts 13 → 3, accidents 33 → 11), remises en piste 38 → 41, voitures à l'arrivée
+918 → 827 (les voitures qui attendent perdent du temps et sont plus souvent encore en piste quand
+la course s'arrête), aucune voiture posée dans une autre, aucune remise en piste en dernier
+recours. Quatre autres tirages (graines 31 à 34, `event-totals.mjs` de la relecture), sans → avec :
+envols 48 → 20, accidents violents 84 → 85, remises en piste 46 → 69. Ordinateur seul
+(`offroad-ai.mjs`) : temps des vainqueurs identiques, toutes les voitures à l'arrivée, mais
+beaucoup plus de temps hors piste (compétition Expert : sorties de plus de 5 s 23 → 133, plus
+longue 7,8 → 11,4 s ; arcade Amateur : 17 → 203, plus longue 8,3 → 12,5 s). Stress des vols
+identique ; courses rejouées identiques.
+
+Relecture indépendante de la première version : l'attente se faisait sur le vibreur et y
+repartait à zéro, comptait aussi quand la voiture était encore loin dans le gravier, et la voiture
+du joueur conduite par l'ordinateur attendait aussi : corrigé. Restent : à l'expiration des 3 s la
+voiture coupe quand même si le flot continue ; la position d'attente ne tient pas compte d'une
+autre voiture qui attend à côté.
+
+À juger au volant (rien n'a été essayé en jeu) : la force du freinage dans l'herbe et le
+gravier, la sensation « deux roues dehors », si l'arcade doit rester plus indulgente, et si
+les voitures qui attendent au bord de la piste paraissent naturelles (elles y passent
+nettement plus de temps qu'avant).
+
 ### Évaluation de la fidélité aux sensations de référence
 
 | Sensation recherchée | Observation reproductible | Verdict |
@@ -111,7 +201,9 @@ freinage et l'adhérence sont dans les ordres de grandeur réels, ce qui rend le
 qualité moteur (`vehicles/liveries.js`). L'ordinateur produit les mêmes commandes qu'un
 joueur : poursuite de la trajectoire idéale, profil de vitesse avec freinage anticipé,
 dépassement et défense par déport latéral limité en vitesse, arrêt aux stands, erreurs
-aléatoires (freinage tardif, écart, lever de pied). Pas d'« élastique » : le rythme ne dépend
+aléatoires (freinage tardif, écart, lever de pied). Revenant de l'herbe ou du gravier, une voiture
+de l'ordinateur laisse d'abord passer une voiture nettement plus rapide (§ 4, « Retour sur la
+piste »). Pas d'« élastique » : le rythme ne dépend
 que du niveau et de l'état de la voiture. Nombre d'adversaires configurable (0 à 16).
 
 ## 6. Commandes

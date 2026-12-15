@@ -269,7 +269,7 @@ test('E5 launch on a board: thrown in the air, light landing without loss of spe
   const race = new Race({ track: tr, laps: 2, entries, rules: RULE_PRESETS.arcade, difficulty: 'amateur', seed: 3 });
   while (race.phase === RACE_PHASE.COUNTDOWN) { race.step(SIM_DT); race.eventCount = 0; }
   const car = race.playerCars[0], o = race.obstacles[0];
-  placeCar(car, tr, o.s - 25, o.d);
+  placeCar(car, tr, o.s - 12, o.d);                   // (the grass slows the car: it is dropped close to the board)
   car.state = CAR_STATE.RACING; car.ghostTimer = 0; car.speed = 240 / KMH; car.gear = 5;
   const events = [], frames = [];
   for (let i = 0; i < 6 / SIM_DT; i++) {
