@@ -79,7 +79,7 @@ export class PlayerEngineVoice {
     this.sources = [];
     this.nodes = [];
     const pitchTau = E.pitchTau, tau = E.paramTau;
-    const idle = E.rpmIdle / 60;
+    const idle = (E.rpmIdle / 60) * E.pitch;
     const keep = (node) => { this.nodes.push(node); return node; };
     const run = (node) => { this.sources.push(node); this.nodes.push(node); return node; };
 
@@ -188,7 +188,7 @@ export class PlayerEngineVoice {
     const rev = saturate((rpm - E.rpmIdle) / (E.rpmMax - E.rpmIdle));
     const running = smoothstep(E.rpmFloor, E.rpmIdle * 0.8, rawRpm) * gain;
     const throttle = alive ? saturate(car.throttle) : 0;
-    const crank = rpm / 60;
+    const crank = (rpm / 60) * E.pitch;      // (the voicing transposes the sound of the engine, not its speed)
     const firing = crank * this.cylinders * 0.5;
 
     this.wave.frequency.set(crank * 0.5, time);
@@ -260,7 +260,7 @@ export class OpponentEngineVoice {
     this.shiftTimer = 0;
     this.sources = [];
     this.nodes = [];
-    const idle = E.rpmIdle / 60;
+    const idle = (E.rpmIdle / 60) * E.pitch;
     const oscWave = makeOscillator(context, 'sine', res.waves[this.cylinders], idle * 0.5);
     const oscSaw = makeOscillator(context, 'sawtooth', null, idle * this.cylinders * 0.5);
     const waveGain = makeGain(context, O.waveLevel), sawGain = makeGain(context, O.sawLevel);
@@ -313,7 +313,7 @@ export class OpponentEngineVoice {
     // Doppler-like shift from the closing speed along the line between the two cars.
     const radial = ((car.speed - listener.speed) * ds) / Math.sqrt(flat + O.dopplerSoftness);
     const doppler = clamp(O.soundSpeed / (O.soundSpeed + radial * O.dopplerScale), O.dopplerMin, O.dopplerMax);
-    const crank = (rpm / 60) * doppler * this.detune;
+    const crank = (rpm / 60) * E.pitch * doppler * this.detune;
 
     const attenuation = O.refDistance / (O.refDistance + O.rolloff * Math.max(0, distance - O.refDistance));
     const edge = 1 - smoothstep(O.maxDistance * 0.65, O.maxDistance, distance);

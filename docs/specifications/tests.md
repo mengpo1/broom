@@ -8,6 +8,22 @@ l'image, pas la vitesse.
 
 ## 0 bis. Dernière exécution complète — sécurisation de la PR #8
 
+**Son du moteur moins aigu, 15 décembre 2026** (`index.html`, 1 121 423 octets ; trois réglages,
+`lot5-validation.md` § 1). Seul le son change ; sur ce build :
+
+| Suite | Commande | Résultat |
+|---|---|---|
+| Simulation et logique | `npm test` | **136 / 136** : les 133 précédents inchangés ; 3 nouveaux (`tests/unit/engine-voicing.test.mjs`) |
+| Audio | `node work/scripts/audio-check.mjs` | **85 / 85** : les 80 précédents ; 5 nouveaux qui comparent le réglage du jeu au premier réglage (allumage à 9 000 tr/min : 748 → 598 Hz ; centre du spectre à 12 500 tr/min : 3 926 → 2 811 Hz ; part au-dessus de 4 kHz : 0,35 → 0,23 ; niveau : 0,157 → 0,152) |
+| Les trois réglages mesurés | `node work/scripts/engine-voicings.mjs --samples` | `work/benchmarks/engine-voicings.json`, extraits dans `work/renders/audio/` |
+| L'option dans le vrai jeu | page ouverte avec et sans `#engine=` | sans option : `b` ; `a` et `c` choisis ; nom inconnu : `b` ; se combine avec `#lab=` ; aucune erreur |
+| Navigateur (WebGPU) ; modes de jeu | `smoke.browser.mjs` ; `flow-check.mjs` | 13 / 13 ; réussi |
+
+Non refaits pour ce changement, qui ne touche que `src/audio/` et une ligne de `src/main.js` :
+banc d'essai, braquage au clavier, pages, séquences du banc. Le réglage `a` redonne les mêmes
+mesures que le son d'avant, au chiffre près. **Aucune écoute humaine.**
+
+
 **Build jouable reconstruit le 14 décembre 2026** (`index.html`, 1 118 577 octets, sources de
 `c085a22`). Le fichier `index.html` de la branche n'avait pas été reconstruit depuis `81b5580` :
 il contenait encore l'écart de 29 km/h et aucune des corrections du 13 décembre. Reconstruit

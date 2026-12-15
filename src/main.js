@@ -20,6 +20,7 @@ import { EffectsLayer, defineEffectsArt } from './rendering/effects/effects-laye
 import { Storage } from './persistence/storage.js';
 import { InputManager } from './input/input-manager.js';
 import { GameAudio } from './audio/game-audio.js';
+import { selectEngineVoicing, AUDIO_TUNING } from './audio/audio-tuning.js';
 import { GameFlow } from './ui/game-flow.js';
 import { t, setLanguage } from './localization/i18n.js';
 import { runBenchmark, describeEnvironment, measureRefreshRate, BENCHMARK_SCENARIOS } from './core/benchmark.js';
@@ -82,6 +83,10 @@ async function boot() {
   }
   notice.hidden = true;
   const input = new InputManager(canvas, storage.data.settings.controls);
+  // Voicing of the engines (how high and how bright they sound), three variants awaiting the player's ear
+  // (index.html#engine=a, b or c): a development option, not a setting. Without it, or with an unknown name, the voicing
+  // of the game is used.
+  if (params.engine) selectEngineVoicing(params.engine);
   const audio = new GameAudio(storage.data.settings.audio);
   input.onGesture = () => { audio.resume(); };
   app.input = input;
@@ -133,7 +138,7 @@ async function boot() {
    */
   const createLab = () => { if (!app.lab) app.lab = new CollisionLab(app, quickRace); return app.lab; };
   // `debug` gives the automation scripts what they need to stage a situation (work/scripts/collision-sequences.mjs)
-  window.virage = { app, quickRace, CAMERA, params, flow, storage, input, audio, benchmark, describeEnvironment, measureRefreshRate, createLab, debug: { placeCar, CAR_STATE, COLLISION_TUNING, hopSteerKick, mirrors, mirrorPresets: Object.keys(MIRROR_PRESETS) } };
+  window.virage = { app, quickRace, CAMERA, params, flow, storage, input, audio, benchmark, describeEnvironment, measureRefreshRate, createLab, debug: { placeCar, CAR_STATE, COLLISION_TUNING, AUDIO_TUNING, hopSteerKick, mirrors, mirrorPresets: Object.keys(MIRROR_PRESETS) } };
   if (params.auto) quickRace({ circuit: params.circuit, opponents: params.opponents ? +params.opponents : undefined, players: params.players ? +params.players : 1 });
   if (params.lab) {
     const lab = createLab();

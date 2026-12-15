@@ -74,6 +74,39 @@ chromium --enable-features=Vulkan "file://$PWD/index.html#mirrors=c"
 `a` : hauteur de la PR #4 ; `b` : +2,5 cm (c'est aussi le jeu sans option) ; `c` : +5 cm.
 L'option se combine avec le banc : `index.html#lab=hop&mirrors=c`.
 
+### Son du moteur — trois réglages
+
+Demande du 15 décembre 2026 : un bruit moteur moins aigu. Trois réglages (`src/audio/audio-tuning.js`,
+`ENGINE_VOICINGS`) ; rien d'autre du son n'est changé, ni le régime du moteur ni le compte-tours.
+
+```bash
+chromium --enable-features=Vulkan "file://$PWD/index.html#engine=a"
+```
+
+```bash
+chromium --enable-features=Vulkan "file://$PWD/index.html#engine=b"
+```
+
+```bash
+chromium --enable-features=Vulkan "file://$PWD/index.html#engine=c"
+```
+
+| Réglage | Hauteur | Aigus | Allumage à plein régime | Centre du spectre à plein régime | Part du spectre au-dessus de 4 kHz |
+|---|---|---|---|---|---|
+| `a` : le premier réglage, jugé trop aigu | — | — | 1 125 Hz | 4 180 Hz | 36 % |
+| `b` : **le jeu sans option**, proposition | une tierce majeure plus bas (× 0,8) | adoucis | 900 Hz | 2 994 Hz | 26 % |
+| `c` : plus grave encore | une quinte plus bas (× 0,67) | nettement adoucis | 754 Hz | 2 411 Hz | 16 % |
+
+Mesuré sur le moteur du joueur seul, pleins gaz (`node work/scripts/engine-voicings.mjs`,
+`work/benchmarks/engine-voicings.json`). Le volume est le même à 5 % près à haut régime ; à bas
+régime `b` est 7 % moins fort et `c` 13 %. Les moteurs
+des autres voitures sont transposés de la même façon. **Ces chiffres disent qu'un réglage est
+plus grave et moins brillant, pas qu'il est agréable : c'est à juger à l'oreille.** Pour écouter
+sans lancer le jeu, les mêmes 14 secondes pour chaque réglage (ralenti, cinq rapports pleins gaz,
+lever de pied), moteur seul : `work/renders/audio/engine-voicings.mp4` (A, puis B, puis C, chacun
+sur son spectre) et `engine-voicing-a.mp3`, `-b.mp3`, `-c.mp3`. L'option se combine avec les
+autres : `index.html#lab=hop&engine=c`.
+
 ### Braquage
 
 Rien à activer : la conduite est celle de la PR #4. Pour vérifier par vous-même ce que dit le
@@ -286,6 +319,8 @@ suites ».
    trajectoire de l'autre) et l'épave toujours traversable par les autres voitures.
 5. **L'écart avec la vidéo de référence** sur la position après le vol.
 6. **La hauteur des rétroviseurs** : A, B ou C.
+6 bis. **Le son du moteur** : `a` (premier réglage), `b` (proposé, dans le jeu) ou `c` (plus grave
+   encore) ; ou une valeur intermédiaire. Jamais écouté par un humain à ce stade.
 7. **Le braquage** : accepter le diagnostic (comportement normal à vitesse élevée) ; puis
    choisir entre ne rien changer, corriger seulement le dessin, ou ouvrir la conduite à haute
    vitesse (`steering-diagnosis.md` § D). Rien n'est modifié à ce stade : ni la physique de la

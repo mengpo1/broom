@@ -7,7 +7,7 @@ import { PlayerEngineVoice, OpponentEngineVoice, createEngineWave } from '../../
 import { CarNoise } from '../../src/audio/car-noise.js';
 import { CrowdAmbience } from '../../src/audio/ambience.js';
 import { createNoiseBuffer, createControlBuffer, createPulseBuffer, makeDriveCurve } from '../../src/audio/noise.js';
-import { AUDIO_TUNING } from '../../src/audio/audio-tuning.js';
+import { AUDIO_TUNING, selectEngineVoicing, ENGINE_VOICINGS, ENGINE_VOICING_DEFAULT } from '../../src/audio/audio-tuning.js';
 
 const RATE = 44100;
 const FRAME = 1 / 60;
@@ -326,8 +326,30 @@ async function runAudioCheck(options = {}) {
   check('engine: louder on throttle than off', e.rmsThrottleOn > e.rmsThrottleOff * 1.5, `on ${e.rmsThrottleOn} off ${e.rmsThrottleOff}`);
   check('engine: brighter on throttle than off', e.centroidThrottleOn > e.centroidThrottleOff * 1.2, `on ${e.centroidThrottleOn} Hz off ${e.centroidThrottleOff} Hz`);
   check('engine: audible at idle', e.rmsIdle > 0.01, `rms ${e.rmsIdle}`);
-  check('engine: harmonically rich (energy above 3x the firing frequency)', bandShare(highRpm, 0.6, 1.6, 3200, 16000) > 0.08, `share ${round(bandShare(highRpm, 0.6, 1.6, 3200, 16000), 3)}`);
+  const firingHigh = (12500 / 60) * AUDIO_TUNING.engine.cylinders[0] * 0.5 * AUDIO_TUNING.engine.pitch;      // Hz, player 1 at 12500 rpm
+  check('engine: harmonically rich (energy above 3x the firing frequency)', bandShare(highRpm, 0.6, 1.6, 3 * firingHigh, 16000) > 0.08, `share ${round(bandShare(highRpm, 0.6, 1.6, 3 * firingHigh, 16000), 3)} above ${round(3 * firingHigh, 0)} Hz`);
   clean('engine high rpm', summary(highRpm));
+
+  // 3 bis. The voicing of the game against the first voicing ("a"), which the player found too shrill: lower, and with
+  // less treble, at the same level. (The other voicings are measured by work/scripts/engine-voicings.mjs.)
+  const used = { engine: { ...AUDIO_TUNING.engine }, opponents: { ...AUDIO_TUNING.opponents } };
+  selectEngineVoicing('a');
+  const firstHigh = collect(await steady(ENGINE_ONLY, 1.6, (car) => racing(car, 12500, 1)));
+  const firstMid = collect(await steady(ENGINE_ONLY, 1.6, (car) => racing(car, 9000, 1)));
+  Object.assign(AUDIO_TUNING.engine, used.engine); Object.assign(AUDIO_TUNING.opponents, used.opponents);
+  stats.engineVoicing = {
+    pitch: AUDIO_TUNING.engine.pitch,
+    firingMid: round(peakFrequency(throttleOn, 0.6, 1.6, 200, 1500), 0), firingMidFirst: round(peakFrequency(firstMid, 0.6, 1.6, 200, 1500), 0),
+    centroidHigh: e.centroidHighRpm, centroidHighFirst: round(centroid(firstHigh, 0.6, 1.6), 0),
+    above4kHigh: round(bandShare(highRpm, 0.6, 1.6, 4000, 20000), 3), above4kHighFirst: round(bandShare(firstHigh, 0.6, 1.6, 4000, 20000), 3),
+    rmsHigh: e.rmsHighRpm, rmsHighFirst: round(level(firstHigh, 0.6, 1.6)),
+  };
+  const v = stats.engineVoicing;
+  check('engine voicing: the firing frequency follows the pitch of the voicing', Math.abs(v.firingMid / v.firingMidFirst - v.pitch) < 0.03, `${v.firingMidFirst} Hz -> ${v.firingMid} Hz at 9000 rpm, pitch ${v.pitch}`);
+  check('engine voicing: lower than the first voicing', v.firingMid < v.firingMidFirst * 0.9, `${v.firingMidFirst} Hz -> ${v.firingMid} Hz`);
+  check('engine voicing: less bright than the first voicing at high revs', v.centroidHigh < v.centroidHighFirst * 0.85, `centroid ${v.centroidHighFirst} Hz -> ${v.centroidHigh} Hz`);
+  check('engine voicing: less treble above 4 kHz than the first voicing', v.above4kHigh < v.above4kHighFirst * 0.85, `share ${v.above4kHighFirst} -> ${v.above4kHigh}`);
+  check('engine voicing: about as loud as the first voicing', v.rmsHigh > v.rmsHighFirst * 0.85 && v.rmsHigh < v.rmsHighFirst * 1.15, `rms ${v.rmsHighFirst} -> ${v.rmsHigh}`);
 
   // 4. Gear change, rev limiter, turbo.
   let shifted = false;
@@ -570,4 +592,4 @@ function toWav(result) {
 
 window.runAudioCheck = runAudioCheck;
 // Building blocks for ad-hoc experiments from the browser console or a Playwright script.
-window.audioLab = { GameAudio, PlayerEngineVoice, OpponentEngineVoice, CarNoise, CrowdAmbience, createEngineWave, createNoiseBuffer, createControlBuffer, createPulseBuffer, makeDriveCurve, AUDIO_TUNING, render, steady, raceScenario, makeApp, racing, level, rmsOf, summary, spectrum, centroid, bandShare, peakFrequency, modulation, toWav, DEFAULTS, ENGINE_ONLY, EFFECTS_ONLY, AMBIENCE_ONLY };
+window.audioLab = { GameAudio, PlayerEngineVoice, OpponentEngineVoice, CarNoise, CrowdAmbience, createEngineWave, createNoiseBuffer, createControlBuffer, createPulseBuffer, makeDriveCurve, AUDIO_TUNING, selectEngineVoicing, ENGINE_VOICINGS, ENGINE_VOICING_DEFAULT, render, steady, raceScenario, makeApp, racing, level, rmsOf, summary, spectrum, centroid, bandShare, peakFrequency, modulation, toWav, DEFAULTS, ENGINE_ONLY, EFFECTS_ONLY, AMBIENCE_ONLY };
