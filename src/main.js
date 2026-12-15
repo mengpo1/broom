@@ -94,8 +94,8 @@ async function boot() {
   }
   notice.hidden = true;
   const input = new InputManager(canvas, storage.data.settings.controls);
-  // Voicing of the engines (how high and how bright they sound), three variants awaiting the player's ear
-  // (index.html#engine=a, b or c): a development option, not a setting. Without it, or with an unknown name, the voicing
+  // Voicing of the engines (how high and how bright they sound), four variants awaiting the player's ear
+  // (index.html#engine=a, b, c or d): a development option, not a setting. Without it, or with an unknown name, the voicing
   // of the game is used.
   if (params.engine) selectEngineVoicing(params.engine);
   const audio = new GameAudio(storage.data.settings.audio);

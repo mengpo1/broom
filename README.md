@@ -70,7 +70,7 @@ work/
                       au ralenti avec son schéma vu de dessus (wheel-contact.mp4)
     comparison/       roues (avant / après, jusqu'à la vitesse maximale), trois écartements et trois hauteurs
                       des rétroviseurs (mirror-variants.jpg, mirror-heights.jpg)
-    audio/            les trois réglages du son du moteur, à écouter (engine-voicings.mp4, engine-voicing-*.mp3)
+    audio/            les quatre réglages du son du moteur, à écouter (engine-voicings.mp4, engine-voicing-*.mp3)
   benchmarks/         résultats bruts (JSON)
   reviews/            comptes rendus des critiques (revue artistique, revue des séquences de collision)
 references/           volontairement vide : aucune image de référence n'est embarquée par le jeu
