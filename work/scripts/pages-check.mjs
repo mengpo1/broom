@@ -22,20 +22,20 @@ expect('options page opens', s.page === 'options');
 await press(['ArrowRight']);
 s = await shot('options-en');
 expect('language switches to English', s.language === 'en');
-// effects page (8th entry)
-await press(['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter']);
+// effects page (9th entry: language, split, steering, quality, four volumes, effects)
+await press(['ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'ArrowDown', 'Enter']);
 s = await shot('effects-en');
 expect('effects page opens', s.page === 'effects');
 await press(['Escape']);
 s = await state();
 expect('escape returns to options', s.page === 'options');
-// controls page (9th entry)
+// controls page (10th entry)
 await press(['ArrowDown', 'Enter']);
 s = await shot('controls-en');
 expect('controls page opens', s.page === 'controls');
 await press(['Escape']);
 // back to French
-await press(['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowLeft']);
+await press(['ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowUp', 'ArrowLeft']);
 s = await state();
 expect('language switches back to French', s.language === 'fr');
 await press(['Escape']);

@@ -101,7 +101,8 @@ const state = (page) => page.evaluate(() => {
   check('no console error', logs.filter((l) => l.startsWith('[error]') || l.startsWith('[pageerror]')).length === 0);
   await close();
 }
-// ---- without the option, or with an unknown name: the validated driving, no bench, its keys do nothing
+// ---- without the option, or with an unknown name: no bench, no launch variant (the races of the menus follow the
+// Direction setting of the options menu: debug.steering is 'menu'), its keys do nothing
 for (const hash of ['quality=medium', 'steering=zz&quality=medium']) {
   const { page, close } = await openGame({ width: 960, height: 540, hash });
   const before = await page.evaluate(() => ({ bench: !!window.virage.app.steerLab, variant: window.virage.app.steeringVariant === undefined, state: window.virage.flow.state, race: !!window.virage.app.race, debug: window.virage.debug.steering,
@@ -109,7 +110,7 @@ for (const hash of ['quality=medium', 'steering=zz&quality=medium']) {
   for (const key of ['Digit1', 'Digit2', 'Digit3', 'Digit4', 'Digit5']) await page.keyboard.press(key);
   await page.waitForTimeout(400);
   const after = await page.evaluate(() => ({ bench: !!window.virage.app.steerLab, state: window.virage.flow.state, race: !!window.virage.app.race }));
-  check(`[#${hash}] no bench, no help line, no variant`, !before.bench && !before.panel && before.variant && before.debug === 'a', JSON.stringify(before));
+  check(`[#${hash}] no bench, no help line, no variant`, !before.bench && !before.panel && before.variant && before.debug === 'menu', JSON.stringify(before));
   check(`[#${hash}] the keys of the bench do nothing in the normal game`, !after.bench && after.state === before.state && after.race === before.race);
   const racing = await page.evaluate(async () => {
     const { app, quickRace, input } = window.virage;
