@@ -74,9 +74,9 @@ chromium --enable-features=Vulkan "file://$PWD/index.html#mirrors=c"
 `a` : hauteur de la PR #4 ; `b` : +2,5 cm (c'est aussi le jeu sans option) ; `c` : +5 cm.
 L'option se combine avec le banc : `index.html#lab=hop&mirrors=c`.
 
-### Son du moteur — trois réglages
+### Son du moteur — quatre réglages
 
-Demande du 15 décembre 2026 : un bruit moteur moins aigu. Trois réglages (`src/audio/audio-tuning.js`,
+Demande du 15 décembre 2026 : un bruit moteur moins aigu, puis « encore plus grave » le même jour. Quatre réglages (`src/audio/audio-tuning.js`,
 `ENGINE_VOICINGS`) ; rien d'autre du son n'est changé, ni le régime du moteur ni le compte-tours.
 
 ```bash
@@ -91,20 +91,25 @@ chromium --enable-features=Vulkan "file://$PWD/index.html#engine=b"
 chromium --enable-features=Vulkan "file://$PWD/index.html#engine=c"
 ```
 
+```bash
+chromium --enable-features=Vulkan "file://$PWD/index.html#engine=d"
+```
+
 | Réglage | Hauteur | Aigus | Allumage à plein régime | Centre du spectre à plein régime | Part du spectre au-dessus de 4 kHz |
 |---|---|---|---|---|---|
 | `a` : le premier réglage, jugé trop aigu | — | — | 1 125 Hz | 4 180 Hz | 36 % |
-| `b` : **le jeu sans option**, proposition | une tierce majeure plus bas (× 0,8) | adoucis | 900 Hz | 2 994 Hz | 26 % |
+| `b` : le jeu sans option jusqu'au 15/12 au soir, jugé encore trop aigu | une tierce majeure plus bas (× 0,8) | adoucis | 900 Hz | 2 994 Hz | 26 % |
 | `c` : plus grave encore | une quinte plus bas (× 0,67) | nettement adoucis | 754 Hz | 2 411 Hz | 16 % |
+| `d` : **le jeu sans option**, le plus grave | une quinte plus bas que `b` (× 0,56) | très adoucis | 630 Hz | 1 900 Hz | 8 % |
 
 Mesuré sur le moteur du joueur seul, pleins gaz (`node work/scripts/engine-voicings.mjs`,
 `work/benchmarks/engine-voicings.json`). Le volume est le même à 5 % près à haut régime ; à bas
-régime `b` est 7 % moins fort et `c` 13 %. Les moteurs
+régime `b` est 7 % moins fort, `c` 13 % et `d` 17 % (au ralenti, `d` est 10 % moins fort que `b`). Les moteurs
 des autres voitures sont transposés de la même façon. **Ces chiffres disent qu'un réglage est
 plus grave et moins brillant, pas qu'il est agréable : c'est à juger à l'oreille.** Pour écouter
 sans lancer le jeu, les mêmes 14 secondes pour chaque réglage (ralenti, cinq rapports pleins gaz,
-lever de pied), moteur seul : `work/renders/audio/engine-voicings.mp4` (A, puis B, puis C, chacun
-sur son spectre) et `engine-voicing-a.mp3`, `-b.mp3`, `-c.mp3`. L'option se combine avec les
+lever de pied), moteur seul : `work/renders/audio/engine-voicings.mp4` (A, puis B, puis C, puis D, chacun
+sur son spectre) et `engine-voicing-a.mp3`, `-b.mp3`, `-c.mp3`, `-d.mp3`. L'option se combine avec les
 autres : `index.html#lab=hop&engine=c`.
 
 ### Braquage

@@ -15889,8 +15889,8 @@ __modules["src/input/input-manager.js"] = { InputManager };
 // frequencies are hertz. Nothing here is measured from a real car: these are design choices.
 
 // Voicing of the engines: how high and how bright they sound. The first voicing ("a") was found too shrill by the
-// player: its firing frequency reaches 1125 Hz at full revs and three quarters of its spectrum lie above 2 kHz. Three
-// variants await the player's ear (index.html#engine=a, b or c: a development option, not a setting); the game uses
+// player: its firing frequency reaches 1125 Hz at full revs and three quarters of its spectrum lie above 2 kHz. Four
+// variants await the player's ear (index.html#engine=a, b, c or d: a development option, not a setting); the game uses
 // ENGINE_VOICING_DEFAULT. `pitch` transposes every engine: it is the sound of a given engine speed that changes, not
 // the engine speed (0.8: a major third lower; 0.67: a fifth lower). The other values are the treble of the player's
 // engine on the throttle (the saw at the firing frequency, the low-pass, the presence peak, the exhaust bark, the
@@ -15908,8 +15908,13 @@ const ENGINE_VOICINGS = {
     engine: { pitch: 0.67, sawOn: 0.28, toneOpen: 2200, toneTrackOn: 3, formantBase: 900, formantRange: 800, formantGain: 5, barkLevel: 0.4, barkMax: 2200, intakeBase: 1200, intakeRange: 1700 },
     opponents: { toneThrottle: 5000 },
   },
+  // "b" was still found too high by the player (15/12): "d" sits below "c", about a fifth (half an octave) under "b".
+  d: {
+    engine: { pitch: 0.56, sawOn: 0.22, toneOpen: 1600, toneTrackOn: 2.5, formantBase: 750, formantRange: 600, formantGain: 4, barkLevel: 0.35, barkMax: 1800, intakeBase: 1000, intakeRange: 1300 },
+    opponents: { toneThrottle: 4000 },
+  },
 };
-const ENGINE_VOICING_DEFAULT = 'b';
+const ENGINE_VOICING_DEFAULT = 'd';
 
 const AUDIO_TUNING = {
   mix: {
@@ -19854,8 +19859,8 @@ async function boot() {
   }
   notice.hidden = true;
   const input = new InputManager(canvas, storage.data.settings.controls);
-  // Voicing of the engines (how high and how bright they sound), three variants awaiting the player's ear
-  // (index.html#engine=a, b or c): a development option, not a setting. Without it, or with an unknown name, the voicing
+  // Voicing of the engines (how high and how bright they sound), four variants awaiting the player's ear
+  // (index.html#engine=a, b, c or d): a development option, not a setting. Without it, or with an unknown name, the voicing
   // of the game is used.
   if (params.engine) selectEngineVoicing(params.engine);
   const audio = new GameAudio(storage.data.settings.audio);
